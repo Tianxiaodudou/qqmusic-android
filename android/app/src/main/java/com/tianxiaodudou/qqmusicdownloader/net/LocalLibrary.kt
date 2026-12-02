@@ -1,0 +1,84 @@
+package com.tianxiaodudou.qqmusicdownloader.net
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONObject
+
+/**
+ * 本地曲库索引：mid → 已下载文件的 document uri + 实际音质档位。
+ *
+ * 下载成功时登记；播放时 [playable] 会先确认文件还能打开（用户可能把文件删了），
+ * 音质不低于当前设置就用本地文件，避免为了同一首歌再从网络拉一遍。
+ */
+object LocalLibrary {
+
+    data class Entry(val mid: String, val quality: Int, val uri: String, val name: String)
+
+    private const val PREFS = "local_library"
+    private const val KEY = "entries"
+
+    @Volatile
+    private var cache: HashMap<String, Entry>? = null
+
+    private fun load(context: Context): HashMap<String, Entry> {
+        cache?.let { return it }
+        synchronized(this) {
+            cache?.let { return it }
+            val map = HashMap<String, Entry>()
+            runCatching {
+                val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "{}") ?: "{}"
+                val obj = JSONObject(raw)
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val mid = keys.next()
+                    val o = obj.optJSONObject(mid) ?: continue
+                    map[mid] = Entry(mid, o.optInt("q", -1), o.optString("uri"), o.optString("name"))
+                }
+            }
+            cache = map
+            return map
+        }
+    }
+
+    /** 下载完成时登记（quality 用 Settings.Quality.ordinal 存，越大越高）。 */
+    fun add(context: Context, mid: String, quality: Settings.Quality, uri: Uri, name: String) {
+        synchronized(this) {
+            val map = load(context)
+            map[mid] = Entry(mid, quality.ordinal, uri.toString(), name)
+            save(context, map)
+        }
+    }
+
+    fun remove(context: Context, mid: String) {
+        synchronized(this) {
+            val map = load(context)
+            if (map.remove(mid) != null) save(context, map)
+        }
+    }
+
+    /** 本地有可播放文件且音质不低于 wanted 时返回条目，否则 null。 */
+    fun playable(context: Context, mid: String, wanted: Settings.Quality): Entry? {
+        val e = load(context)[mid] ?: return null
+        if (e.quality < wanted.ordinal) return null
+        val uri = runCatching { Uri.parse(e.uri) }.getOrNull() ?: return null
+        // 文件可能已被用户删掉：能打开才用，打不开就顺手把索引也清了
+        val ok = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+        }.getOrDefault(false)
+        if (!ok) {
+            remove(context, mid)
+            return null
+        }
+        return e
+    }
+
+    private fun save(context: Context, map: Map<String, Entry>) {
+        val obj = JSONObject()
+        map.values.forEach { e ->
+            obj.put(e.mid, JSONObject().put("q", e.quality).put("uri", e.uri).put("name", e.name))
+        }
+        runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, obj.toString()).apply()
+        }
+    }
+}

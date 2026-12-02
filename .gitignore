@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+
+# 构建产物
+*.apk
+*.aab
+*.jks
+*.p12
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# 本地凭据（GITHUB_TOKEN 等）：只留在工作区，绝不提交
+.env
+.env.local
+.env.*.local

@@ -322,7 +322,7 @@ fun SongListView(
                                                 fontSize = AppTheme.typography.badge.fontSize,
                                             ),
                                         ) {
-                                            append("  " + LocalLibrary.qualityLabel(localFile.quality) + sizeText + "  ")
+                                            append("  本地 " + LocalLibrary.qualityLabel(localFile.quality) + sizeText + "  ")
                                         }
                                     }
                                 },

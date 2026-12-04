@@ -94,7 +94,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,6 +114,7 @@ import com.tianxiaodudou.qqmusicdownloader.ui.Covers
 import com.tianxiaodudou.qqmusicdownloader.ui.Nav
 import com.tianxiaodudou.qqmusicdownloader.ui.Route
 import com.tianxiaodudou.qqmusicdownloader.player.Favorites
+import com.tianxiaodudou.qqmusicdownloader.player.AudioStats
 import com.tianxiaodudou.qqmusicdownloader.player.PlayerController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -705,8 +709,21 @@ private fun PlayerTopBar(
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "收起", tint = TextHi)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            // 标题后面跟一个小标签：正在放本地文件还是在线流
+            val localPlaying = AudioStats.localPlayback
             Text(
-                song.name,
+                buildAnnotatedString {
+                    append(song.name)
+                    withStyle(
+                        SpanStyle(
+                            color = if (localPlaying) AppTheme.colors.success else TextLo,
+                            background = if (localPlaying) AppTheme.colors.brandBorder else AppTheme.colors.surface3,
+                            fontSize = AppTheme.typography.badge.fontSize,
+                        ),
+                    ) {
+                        append(if (localPlaying) "  本地  " else "  在线  ")
+                    }
+                },
                 fontSize = AppTheme.typography.title.fontSize,
                 color = TextHi,
                 maxLines = 1,

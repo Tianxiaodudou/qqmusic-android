@@ -346,9 +346,9 @@ object Downloader {
             runCatching { Tagger.tag(context, src, song, Tagger.toLrc(mid), quality.label) }
             val name = safeName(song.name) + "-" + safeName(song.singers) + "-" + mid + "." + ext
             val written = export(context, name, mime, src)
-            // 登记到本地库：下次放这首歌优先用这个文件
-            LocalLibrary.add(context, mid, quality, written.uri, name)
             val size = src.length()
+            // 登记到本地库：下次放这首歌优先用这个文件
+            LocalLibrary.add(context, mid, quality, written.uri, name, size)
             runCatching { src.delete() }
             return Saved(written.displayPath, written.uri, quality, size)
         }

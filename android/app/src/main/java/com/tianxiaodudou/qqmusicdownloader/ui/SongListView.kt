@@ -59,12 +59,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tianxiaodudou.qqmusicdownloader.net.Downloader
+import com.tianxiaodudou.qqmusicdownloader.net.LocalLibrary
 import com.tianxiaodudou.qqmusicdownloader.net.MusicApi
 import com.tianxiaodudou.qqmusicdownloader.net.PlaylistApi
 import com.tianxiaodudou.qqmusicdownloader.player.Favorites
@@ -303,8 +307,25 @@ fun SongListView(
                         }
                         Spacer(Modifier.width(AppTheme.dimens.spacingMd))
                         Column(Modifier.weight(1f)) {
+                            // 本地已有文件：歌名后面跟一个「音质 + 大小」小标签
+                            // 读版本号订阅「下载完成」事件，localFile 才会跟着刷新
+                            val localFile = if (LocalLibrary.version >= 0) LocalLibrary.info(context, song.mid) else null
                             Text(
-                                song.name,
+                                buildAnnotatedString {
+                                    append(song.name)
+                                    if (localFile != null) {
+                                        val sizeText = if (localFile.size > 0) " " + fmtSize(localFile.size) else ""
+                                        withStyle(
+                                            SpanStyle(
+                                                color = AppTheme.colors.success,
+                                                background = AppTheme.colors.brandBorder,
+                                                fontSize = AppTheme.typography.badge.fontSize,
+                                            ),
+                                        ) {
+                                            append("  " + LocalLibrary.qualityLabel(localFile.quality) + sizeText + "  ")
+                                        }
+                                    }
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontSize = AppTheme.typography.title.fontSize,
@@ -541,3 +562,12 @@ private fun fmtDuration(seconds: Int): String {
     if (seconds <= 0) return ""
     return String.format("%02d:%02d", seconds / 60, seconds % 60)
 }
+
+/** 本地文件大小：KB / MB。 */
+private fun fmtSize(bytes: Long): String {
+    if (bytes <= 0) return ""
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format("%.0f KB", kb)
+    val mb = kb / 1024.0
+    return if (mb < 10) String.format("%.1f MB", mb) else String.format("%.0f MB", mb)
+} 

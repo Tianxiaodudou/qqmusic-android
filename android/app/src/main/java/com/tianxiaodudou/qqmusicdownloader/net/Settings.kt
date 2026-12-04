@@ -45,6 +45,7 @@ object Settings {
     private const val K_TRANS = "style_trans"
     private const val K_ROMA = "style_roma"
     private const val K_AUTO_DOWNGRADE = "auto_downgrade"
+    private const val K_LISTEN_SAVE = "listen_and_save"
     private const val K_DESKTOP_LYRICS = "desktop_lyrics"
     private const val K_BT_LYRICS = "bt_lyrics"
     private const val K_THEME = "theme_mode"
@@ -144,6 +145,13 @@ object Settings {
     }
 
     /** 播放缓冲卡顿时是否允许自动降一档音质（默认允许）。 */
+    /** 边听边存：播放时自动把这首歌下载到本地（等价于同步下载）。 */
+    fun listenAndSave(context: Context): Boolean = prefs(context).getBoolean(K_LISTEN_SAVE, false)
+
+    fun setListenAndSave(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(K_LISTEN_SAVE, on).apply()
+    }
+
     fun autoDowngrade(context: Context): Boolean =
         prefs(context).getBoolean(K_AUTO_DOWNGRADE, true)
 

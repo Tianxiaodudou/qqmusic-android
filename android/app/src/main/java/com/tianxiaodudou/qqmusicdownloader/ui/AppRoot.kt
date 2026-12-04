@@ -542,6 +542,7 @@ private fun MinePage(
     var glitchLog by remember { mutableStateOf(Settings.glitchLog(context)) }
     var desktopLyrics by remember { mutableStateOf(Settings.desktopLyrics(context)) }
     var btLyrics by remember { mutableStateOf(Settings.btLyrics(context)) }
+    var listenAndSave by remember { mutableStateOf(Settings.listenAndSave(context)) }
     var themeMode by remember { mutableStateOf(Settings.themeMode(context)) }
     var showTheme by remember { mutableStateOf(false) }
     // 悬浮窗权限走系统授权页，回来后再真正拉起悬浮歌词
@@ -731,6 +732,19 @@ private fun MinePage(
             ) {
                 autoDowngrade = !autoDowngrade
                 Settings.setAutoDowngrade(context, autoDowngrade)
+            }
+            MineRow(
+                "边听边存",
+                if (listenAndSave) "已开启 · 播放时自动下载到本地（已下载的跳过）" else "已关闭 · 只播不下",
+            ) {
+                val want = !listenAndSave
+                if (want && com.tianxiaodudou.qqmusicdownloader.net.DirStore.get(context) == null) {
+                    toast = "请先到「下载目录」选一个文件夹"
+                } else {
+                    listenAndSave = want
+                    Settings.setListenAndSave(context, want)
+                    toast = if (want) "已开启：播放时自动下载，下一首起生效" else "已关闭边听边存"
+                }
             }
         }
         FoldSection("歌词与外观", openSection == "lyric", onToggle = { toggleSection("lyric") }) {

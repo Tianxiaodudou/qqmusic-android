@@ -546,6 +546,14 @@ object PlayerController {
             c.play()
         }
         durationMs = song.interval * 1000L
+        // 边听边存：开关打开且本地还没有这首歌时，播放即排队下载（等价于同步下载）
+        val ctx = appContext
+        if (ctx != null && Settings.listenAndSave(ctx) &&
+            com.tianxiaodudou.qqmusicdownloader.net.DirStore.get(ctx) != null &&
+            com.tianxiaodudou.qqmusicdownloader.net.LocalLibrary.info(ctx, song.mid) == null
+        ) {
+            com.tianxiaodudou.qqmusicdownloader.net.Downloader.enqueue(ctx, song)
+        }
         prefetchAround()
     }
 

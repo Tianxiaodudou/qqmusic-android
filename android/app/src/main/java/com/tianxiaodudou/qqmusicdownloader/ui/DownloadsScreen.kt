@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.tianxiaodudou.qqmusicdownloader.net.Downloader
 import com.tianxiaodudou.qqmusicdownloader.net.History
+import com.tianxiaodudou.qqmusicdownloader.net.LocalImporter
 import com.tianxiaodudou.qqmusicdownloader.ui.theme.AppTheme
 
 private enum class Filter(val label: String) {
@@ -51,7 +52,12 @@ fun DownloadsScreen() {
     val context = LocalContext.current
     var filter by remember { mutableStateOf(Filter.ALL) }
     var historyTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { Downloader.attach(context) }
+    LaunchedEffect(Unit) {
+        Downloader.attach(context)
+        // 把下载目录里已有的文件（含旧命名）补登记，本地有的不用重新下载
+        val found = withContext(Dispatchers.IO) { runCatching { LocalImporter.scan(context) }.getOrDefault(0) }
+        if (found > 0) historyTick += 1
+    }
 
     val all = Downloader.tasks.toList()
     val running = all.count { it.state == Downloader.State.RUNNING }

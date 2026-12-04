@@ -47,4 +47,32 @@ object DirStore {
         val parts = docId.split(":", limit = 2)
         return if (parts.size == 2 && parts[1].isNotEmpty()) parts[1] else "已选目录"
     }
+
+    /** 目录里的一个文件（只列一层，不递归）。 */
+    data class Doc(val name: String, val uri: Uri, val size: Long)
+
+    /** 列出下载目录下的文件，用于把旧文件 / 手动放进去的文件补进本地曲库。 */
+    fun list(context: Context, tree: Uri): List<Doc> {
+        val out = ArrayList<Doc>()
+        runCatching {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree,
+                DocumentsContract.getTreeDocumentId(tree),
+            )
+            val proj = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+            context.contentResolver.query(children, proj, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    val size = runCatching { c.getLong(2) }.getOrDefault(0L)
+                    out.add(Doc(name, DocumentsContract.buildDocumentUriUsingTree(tree, id), size))
+                }
+            }
+        }
+        return out
+    }
 }

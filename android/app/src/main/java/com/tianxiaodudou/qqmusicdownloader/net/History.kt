@@ -66,6 +66,25 @@ object History {
         save(context, items)
     }
 
+    /** 补录一条历史（扫描本地目录时用）：同路径已存在就跳过，不重复。 */
+    @Synchronized
+    fun addRaw(
+        context: Context,
+        mid: String,
+        title: String,
+        artist: String,
+        path: String,
+        quality: String,
+        size: Long,
+        uri: String,
+    ) {
+        val items = ArrayList(list(context))
+        if (items.any { it.path == path }) return
+        items.add(0, Item(title, artist, path, System.currentTimeMillis(), mid, quality, size, uri))
+        while (items.size > MAX) items.removeAt(items.size - 1)
+        save(context, items)
+    }
+
     /** 删掉某一条历史；用 path + time 定位，避免列表刷新后下标错位删错。 */
     @Synchronized
     fun remove(context: Context, path: String, time: Long) {

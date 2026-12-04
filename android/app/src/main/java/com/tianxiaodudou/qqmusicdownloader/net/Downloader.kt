@@ -344,7 +344,8 @@ object Downloader {
             }
             onMain { update(mid) { it.copy(progress = 1f, doneBytes = src.length(), speed = 0L) } }
             runCatching { Tagger.tag(context, src, song, Tagger.toLrc(mid), quality.label) }
-            val name = safeName(song.name) + "-" + safeName(song.singers) + "-" + mid + "." + ext
+            // 文件名固定「歌名_歌手_mid.后缀」，扫描目录时按这个格式还原曲目信息
+            val name = safeName(song.name) + "_" + safeName(song.singers) + "_" + mid + "." + ext
             val written = export(context, name, mime, src)
             val size = src.length()
             // 登记到本地库：下次放这首歌优先用这个文件

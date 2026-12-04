@@ -560,6 +560,8 @@ private fun MinePage(
         loginState = if (ok) "正常" else "已过期，点此重新登录"
         // 启动后台检查更新：有新版本才弹窗；失败 / 没有新版本什么都不做
         runCatching { Updater.latest(BuildConfig.VERSION_NAME) }.getOrNull()?.let { update = it }
+        // 启动时补扫一次下载目录：旧命名的文件也能被识别成本地曲库
+        withContext(Dispatchers.IO) { runCatching { com.tianxiaodudou.qqmusicdownloader.net.LocalImporter.scan(context) } }
     }
 
     fun checkUpdate() {

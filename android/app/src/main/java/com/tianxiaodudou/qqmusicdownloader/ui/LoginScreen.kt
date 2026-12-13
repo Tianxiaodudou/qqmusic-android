@@ -138,15 +138,21 @@ private fun SavedAccounts(onPick: (Session) -> Unit) {
                     .padding(AppTheme.dimens.spacingSm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val avatarUrl = profile?.avatar?.takeIf { it.isNotEmpty() }
+                    ?: com.tianxiaodudou.qqmusicdownloader.net.UserApi.avatarOf(s.uin)
                 coil3.compose.AsyncImage(
-                    model = com.tianxiaodudou.qqmusicdownloader.net.UserApi.avatarOf(s.uin),
+                    model = avatarUrl,
                     contentDescription = null,
-                    modifier = Modifier.size(AppTheme.dimens.coverSm).clip(androidx.compose.foundation.shape.CircleShape),
+                    modifier = Modifier.size(AppTheme.dimens.coverSm)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(AppTheme.colors.coverPlaceholder),
                 )
                 Spacer(Modifier.width(AppTheme.dimens.spacingSm))
                 Column(Modifier.weight(1f)) {
+                    val displayName = profile?.nickname?.takeIf { it.isNotBlank() }
+                        ?: s.nickname.ifEmpty { "QQ用户" }
                     Text(
-                        s.nickname.ifEmpty { "QQ用户" },
+                        displayName,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         color = AppTheme.colors.textPrimary,

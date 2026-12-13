@@ -60,10 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -314,30 +311,25 @@ fun SongListView(
                         }
                         Spacer(Modifier.width(AppTheme.dimens.spacingMd))
                         Column(Modifier.weight(1f)) {
-                            // 本地已有文件：歌名后面跟一个「音质 + 大小」小标签
+                            // 本地已有文件：在歌名与歌手两行之间插一行小胶囊，利用原有行距不撑高
                             // 读版本号订阅「下载完成」事件，localFile 才会跟着刷新
                             val localFile = if (LocalLibrary.version >= 0) LocalLibrary.info(context, song.mid) else null
                             Text(
-                                buildAnnotatedString {
-                                    append(song.name)
-                                    if (localFile != null) {
-                                        val sizeText = if (localFile.size > 0) " " + fmtSize(localFile.size) else ""
-                                        withStyle(
-                                            SpanStyle(
-                                                color = AppTheme.colors.success,
-                                                background = AppTheme.colors.brandBorder,
-                                                fontSize = AppTheme.typography.badge.fontSize,
-                                            ),
-                                        ) {
-                                            append("  本地 " + LocalLibrary.qualityLabel(localFile.quality) + sizeText + "  ")
-                                        }
-                                    }
-                                },
+                                song.name,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontSize = AppTheme.typography.title.fontSize,
+                                lineHeight = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            if (localFile != null) {
+                                val sizeText = if (localFile.size > 0) " · " + fmtSize(localFile.size) else ""
+                                MiniChip(
+                                    text = "本地 · " + LocalLibrary.qualityLabel(localFile.quality) + sizeText,
+                                    fg = AppTheme.colors.success,
+                                    bg = AppTheme.colors.brandBorder,
+                                )
+                            }
                             Text(
                                 song.singers + "  ·  " + fmtDuration(song.interval),
                                 maxLines = 1,

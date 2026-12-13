@@ -2,6 +2,7 @@ package com.tianxiaodudou.qqmusicdownloader.ui.player
 
 import com.tianxiaodudou.qqmusicdownloader.ui.AppTextButton
 import com.tianxiaodudou.qqmusicdownloader.ui.AppIconButton
+import com.tianxiaodudou.qqmusicdownloader.ui.MiniChip
 
 import android.content.Intent
 import android.net.Uri
@@ -94,10 +95,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -709,26 +707,20 @@ private fun PlayerTopBar(
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "收起", tint = TextHi)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            // 标题后面跟一个小标签：正在放本地文件还是在线流
+            // 标题下一行小胶囊：本地还是在线（不挤在标题里）
             val localPlaying = AudioStats.localPlayback
             Text(
-                buildAnnotatedString {
-                    append(song.name)
-                    withStyle(
-                        SpanStyle(
-                            color = if (localPlaying) AppTheme.colors.success else TextLo,
-                            background = if (localPlaying) AppTheme.colors.brandBorder else AppTheme.colors.surface3,
-                            fontSize = AppTheme.typography.badge.fontSize,
-                        ),
-                    ) {
-                        append(if (localPlaying) "  本地  " else "  在线  ")
-                    }
-                },
+                song.name,
                 fontSize = AppTheme.typography.title.fontSize,
                 color = TextHi,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
                 textAlign = TextAlign.Center,
+            )
+            MiniChip(
+                text = if (localPlaying) "本地" else "在线",
+                fg = if (localPlaying) AppTheme.colors.success else TextLo,
+                bg = if (localPlaying) AppTheme.colors.brandBorder else AppTheme.colors.surface3,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

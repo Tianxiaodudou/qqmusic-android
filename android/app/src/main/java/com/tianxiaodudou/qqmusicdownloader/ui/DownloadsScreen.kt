@@ -304,16 +304,7 @@ private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
 
 @Composable
 private fun InfoChip(text: String, color: Color = AppTheme.colors.textSecondary) {
-    Text(
-        text,
-        style = AppTheme.typography.badge,
-        color = color,
-        modifier = Modifier
-            .padding(end = AppTheme.dimens.spacingXs)
-            .clip(RoundedCornerShape(AppTheme.dimens.coverRadius))
-            .background(AppTheme.colors.surface3)
-            .padding(horizontal = AppTheme.dimens.spacingSm, vertical = AppTheme.dimens.spacing1),
-    )
+    MiniChip(text, color, AppTheme.colors.surface3, Modifier.padding(end = AppTheme.dimens.spacingXs))
 }
 
 @Composable

@@ -12,6 +12,8 @@ object UserApi {
     @Volatile
     private var cachedAt = 0L
 
+    fun current(): Profile? = cache
+
     fun invalidate() {
         cache = null
         cachedAt = 0L

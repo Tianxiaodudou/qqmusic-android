@@ -27,6 +27,7 @@ object MusicApi {
         val size320: Int = 0,
         val sizeFlac: Int = 0,
         val sizeDolby: Int = 0,
+        val sizeHires: Int = 0,
         val sizeNew: List<Int> = emptyList(),
         /** 专辑内曲目号与发行日期：写进内嵌标签用。 */
         val track: Int = 0,
@@ -247,6 +248,7 @@ object MusicApi {
             size320 = file?.optInt("size_320mp3", 0) ?: 0,
             sizeFlac = file?.optInt("size_flac", 0) ?: 0,
             sizeDolby = file?.optInt("size_dolby", 0) ?: 0,
+        sizeHires = file?.optInt("size_hires", 0) ?: 0,
             sizeNew = file?.optJSONArray("size_new")?.let { a ->
                 (0 until a.length()).map { a.optInt(it, 0) }
             } ?: emptyList(),

@@ -113,6 +113,22 @@ object CliBridge {
                 JSONObject().put("ok", true)
             }
         }
+        "vip" -> {
+            val p = com.tianxiaodudou.qqmusicdownloader.net.UserApi.current()
+            val acc = JSONObject()
+                .put("isVip", com.tianxiaodudou.qqmusicdownloader.net.UserApi.Account.isVip)
+                .put("isSuper", com.tianxiaodudou.qqmusicdownloader.net.UserApi.Account.isSuper)
+            val prof = p?.let {
+                JSONObject()
+                    .put("vipLabel", it.vipLabel)
+                    .put("vipLevel", it.vipLevel)
+                    .put("musicLevel", it.musicLevel)
+                    .put("normalEnd", it.normalVipEnd)
+                    .put("svipEnd", it.svipEnd)
+                    .put("superEnd", it.superVipEnd)
+            } ?: JSONObject.NULL
+            JSONObject().put("ok", true).put("data", JSONObject().put("account", acc).put("profile", prof))
+        }
         "openDownloads" -> {
             CliBus.openDownloads()
             JSONObject().put("ok", true)

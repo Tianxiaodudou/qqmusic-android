@@ -251,7 +251,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             }
         }
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
             bottomBar = {
                 Column {
                     // 全局播放器常驻，不再随是否有歌曲而隐藏
@@ -315,6 +315,13 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             },
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(inner)) {
+                val pageKey = when (tab) {
+                    Tab.Home -> "home"
+                    Tab.Search -> "search"
+                    Tab.Library -> "library"
+                    Tab.Mine -> "mine"
+                }
+                AppBackground(pageKey) {
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         onPlay = { list, i -> playAt(list, i) },
@@ -335,6 +342,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                         onSwitchAccount = onSwitchAccount,
                         onLogout = onLogout,
                     )
+                }
                 }
             }
         }
@@ -575,6 +583,7 @@ private fun MinePage(
     var offsetCount by remember { mutableStateOf(Settings.offsetCount(context)) }
     var profile by remember { mutableStateOf<UserApi.Profile?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    var showBg by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var downloading by remember { mutableStateOf(false) }
@@ -813,6 +822,14 @@ private fun MinePage(
         }
         FoldSection("歌词与外观", openSection == "lyric", onToggle = { toggleSection("lyric") }) {
             MineRow(
+                "页面背景",
+                when (Settings.bgMode(context)) {
+                    "preset" -> "内置渐变：" + (BgPresets.list.firstOrNull { it.id == Settings.bgPreset(context) }?.name ?: "")
+                    "image" -> "本地图片 · 透明度 " + Settings.bgAlpha(context) + "%"
+                    else -> "跟随主题"
+                },
+            ) { showBg = true }
+            MineRow(
                 "桌面歌词",
                 if (desktopLyrics) "已开启 · 悬浮窗可拖动" else "已关闭 · 需要悬浮窗权限",
             ) {
@@ -984,6 +1001,12 @@ private fun MinePage(
             },
             confirmButton = { AppTextButton("关闭") { showTheme = false } },
         )
+    }
+
+    if (showBg) {
+        AppSheet(onDismiss = { showBg = false }) {
+            BackgroundSheet(onDismiss = { showBg = false })
+        }
     }
 
     if (showAbout) {

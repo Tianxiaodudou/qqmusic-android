@@ -1,6 +1,8 @@
 package com.tianxiaodudou.qqmusicdownloader.net
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 
@@ -137,6 +139,70 @@ object Settings {
         }
         prefs(context).edit().putString(K_THEME, v).apply()
     }
+
+    // ---------------- 分页背景（每个页面可单独设置） ----------------
+
+    /** 背景变化后自增，页面据此重组。 */
+    var bgVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    private fun bgKey(page: String, field: String) = "bg_" + field + "_" + page
+
+    /** 页面没单独设置时继承 global；global 兜底 theme。 */
+    private fun inherited(context: Context, page: String, field: String, global: String): String {
+        val v = prefs(context).getString(bgKey(page, field), "inherit") ?: "inherit"
+        if (v == "inherit") {
+            if (page == "global") return global
+            val g = prefs(context).getString(bgKey("global", field), global) ?: global
+            return if (g == "inherit") global else g
+        }
+        return v
+    }
+
+    /** theme = 跟随主题；preset = 内置渐变；image = 本地图片；inherit = 跟随全局 */
+    fun bgMode(context: Context, page: String): String = inherited(context, page, "mode", "theme")
+
+    fun setBgMode(context: Context, page: String, v: String) {
+        prefs(context).edit().putString(bgKey(page, "mode"), v).apply()
+        bgVersion++
+    }
+
+    fun bgPreset(context: Context, page: String): String = inherited(context, page, "preset", "aurora")
+
+    fun setBgPreset(context: Context, page: String, v: String) {
+        prefs(context).edit().putString(bgKey(page, "preset"), v).apply()
+        bgVersion++
+    }
+
+    fun bgUri(context: Context, page: String): String {
+        val p = prefs(context)
+        val k = bgKey(page, "uri")
+        if (p.contains(k)) return p.getString(k, "") ?: ""
+        if (page == "global") return ""
+        val g = p.getString(bgKey("global", "uri"), "") ?: ""
+        return g
+    }
+
+    /** 0~100 */
+    fun bgAlpha(context: Context, page: String): Int {
+        val p = prefs(context)
+        val k = bgKey(page, "alpha")
+        if (p.contains(k)) return p.getInt(k, 100).coerceIn(0, 100)
+        if (page == "global") return 100
+        val gk = bgKey("global", "alpha")
+        return if (p.contains(gk)) p.getInt(gk, 100).coerceIn(0, 100) else 100
+    }
+
+    /** 0~25（dp） */
+    fun bgBlur(context: Context, page: String): Int {
+        val p = prefs(context)
+        val k = bgKey(page, "blur")
+        if (p.contains(k)) return p.getInt(k, 0).coerceIn(0, 25)
+        if (page == "global") return 0
+        val gk = bgKey("global", "blur")
+        return if (p.contains(gk)) p.getInt(gk, 0).coerceIn(0, 25) else 0
+    }
+
 
     /** 蓝牙歌词：把当前歌词行写进 MediaMetadata 的 Title（非标准协议，默认关闭）。 */
     fun btLyrics(context: Context): Boolean = prefs(context).getBoolean(K_BT_LYRICS, false)

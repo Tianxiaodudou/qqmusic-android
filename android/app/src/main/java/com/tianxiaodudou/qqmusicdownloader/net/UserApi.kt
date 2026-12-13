@@ -14,6 +14,19 @@ object UserApi {
 
     fun current(): Profile? = cache
 
+    /** 用指定账号临时查一次资料（登录页账号列表用），查完恢复原登录态。 */
+    fun fetchFor(context: android.content.Context, s: Session): Profile? {
+        val old = QqClient.session
+        return try {
+            QqClient.session = s
+            invalidate()
+            runCatching { fetch(context) }.getOrNull()
+        } finally {
+            QqClient.session = old
+            invalidate()
+        }
+    }
+
     fun invalidate() {
         cache = null
         cachedAt = 0L

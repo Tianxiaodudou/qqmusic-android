@@ -122,6 +122,14 @@ private fun SavedAccounts(onPick: (Session) -> Unit) {
     ) {
         Text("已登录账号", color = AppTheme.colors.textSecondary, fontSize = AppTheme.typography.bodySmall.fontSize)
         accounts.forEach { s ->
+            var profile by remember(s.uin) {
+                mutableStateOf<com.tianxiaodudou.qqmusicdownloader.net.UserApi.Profile?>(null)
+            }
+            LaunchedEffect(s.uin) {
+                profile = withContext(Dispatchers.IO) {
+                    com.tianxiaodudou.qqmusicdownloader.net.UserApi.fetchFor(context, s)
+                }
+            }
             Row(
                 Modifier.fillMaxWidth()
                     .clip(AppTheme.shapes.cardSmall)
@@ -144,8 +152,11 @@ private fun SavedAccounts(onPick: (Session) -> Unit) {
                         color = AppTheme.colors.textPrimary,
                         fontSize = AppTheme.typography.body.fontSize,
                     )
+                    val vip = profile?.let { p ->
+                        (p.vipLabel.ifEmpty { "未开通" }) + if (p.vipLevel > 0) " Lv." + p.vipLevel else ""
+                    } ?: ""
                     Text(
-                        loginLabel(s.loginType) + " · " + maskUin(s.uin),
+                        loginLabel(s.loginType) + " · " + maskUin(s.uin) + if (vip.isNotEmpty()) " · " + vip else "",
                         color = AppTheme.colors.textSecondary,
                         fontSize = AppTheme.typography.caption.fontSize,
                     )

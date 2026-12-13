@@ -712,7 +712,7 @@ private fun MinePage(
         }
         if (superEnd > 0) {
             Text(
-                "超级会员 " + dateFmt.format(java.util.Date(superEnd)) + " 到期",
+                "豪华绿钻 " + dateFmt.format(java.util.Date(superEnd)) + " 到期",
                 fontSize = AppTheme.typography.caption.fontSize,
                 color = AppTheme.colors.warning,
             )

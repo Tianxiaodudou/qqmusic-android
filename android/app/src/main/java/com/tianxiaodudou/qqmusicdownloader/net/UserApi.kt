@@ -106,14 +106,12 @@ object UserApi {
                 else -> "未开通"
             }
 
-            val expire = ui?.optLong("expire", 0L) ?: 0L
-            if (expire > 1_000_000_000L) normalVipEnd = expire * 1000L
-            else if (expire > 0L) normalVipEnd = System.currentTimeMillis() + expire * 1000L
-            // 豪华绿钻（超级会员）到期时间，常见为 "2026-01-01" 或时间戳字符串
-            val hugeEnd = identity?.optString("HugeVipEnd").orEmpty()
-            if (hugeEnd.isNotEmpty()) {
-                superVipEnd = parseDateMs(hugeEnd)
-            }
+            // 普通绿钻到期：identity.overdate（"2027-07-24 10:50:59"）
+            val overdate = identity?.optString("overdate").orEmpty()
+            if (overdate.isNotEmpty()) normalVipEnd = parseDateMs(overdate)
+            // 豪华绿钻到期：data.send（"2027-07-24"），起 start = data.sstart
+            val send = data.optString("send").orEmpty()
+            if (send.isNotEmpty()) superVipEnd = parseDateMs(send)
             val endMs = maxOf(normalVipEnd, superVipEnd)
             if (endMs > 0) {
                 remainDays = TimeUnit.MILLISECONDS.toDays(endMs - System.currentTimeMillis()).toInt().coerceAtLeast(0)
@@ -139,9 +137,14 @@ object UserApi {
         if (n != null && n > 0) {
             return if (n > 1_000_000_000L) n * 1000L else n
         }
-        return runCatching {
-            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).parse(v)?.time ?: 0L
-        }.getOrDefault(0L)
+        val patterns = listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd")
+        for (pat in patterns) {
+            val t = runCatching {
+                java.text.SimpleDateFormat(pat, java.util.Locale.getDefault()).parse(v)?.time ?: 0L
+            }.getOrDefault(0L)
+            if (t > 0) return t
+        }
+        return 0L
     }
 
     fun avatarOf(uin: String, size: Int = 140): String =

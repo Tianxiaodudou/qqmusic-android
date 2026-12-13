@@ -1,8 +1,6 @@
 package com.tianxiaodudou.qqmusicdownloader.net
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 
@@ -140,85 +138,6 @@ object Settings {
         prefs(context).edit().putString(K_THEME, v).apply()
     }
 
-    // ---------------- 分页背景（每个页面可单独设置） ----------------
-
-    /** 背景变化后自增，页面据此重组。 */
-    var bgVersion by androidx.compose.runtime.mutableIntStateOf(0)
-        private set
-
-    private fun bgKey(page: String, field: String) = "bg_" + field + "_" + page
-
-    /** 页面没单独设置时继承 global；global 兜底 theme。 */
-    private fun inherited(context: Context, page: String, field: String, global: String): String {
-        val v = prefs(context).getString(bgKey(page, field), "inherit") ?: "inherit"
-        if (v == "inherit") {
-            if (page == "global") return global
-            val g = prefs(context).getString(bgKey("global", field), global) ?: global
-            return if (g == "inherit") global else g
-        }
-        return v
-    }
-
-    /** theme = 跟随主题；preset = 内置渐变；image = 本地图片；inherit = 跟随全局 */
-    fun bgMode(context: Context, page: String): String = inherited(context, page, "mode", "theme")
-
-    fun setBgMode(context: Context, page: String, v: String) {
-        prefs(context).edit().putString(bgKey(page, "mode"), v).apply()
-        bgVersion++
-    }
-
-    fun bgPreset(context: Context, page: String): String = inherited(context, page, "preset", "aurora")
-
-    fun setBgPreset(context: Context, page: String, v: String) {
-        prefs(context).edit().putString(bgKey(page, "preset"), v).apply()
-        bgVersion++
-    }
-
-    fun setBgUri(context: Context, page: String, v: String) {
-        prefs(context).edit().putString(bgKey(page, "uri"), v).apply()
-        bgVersion++
-    }
-
-    fun setBgAlpha(context: Context, page: String, v: Int) {
-        prefs(context).edit().putInt(bgKey(page, "alpha"), v.coerceIn(0, 100)).apply()
-        bgVersion++
-    }
-
-    fun setBgBlur(context: Context, page: String, v: Int) {
-        prefs(context).edit().putInt(bgKey(page, "blur"), v.coerceIn(0, 25)).apply()
-        bgVersion++
-    }
-
-    fun bgUri(context: Context, page: String): String {
-        val p = prefs(context)
-        val k = bgKey(page, "uri")
-        if (p.contains(k)) return p.getString(k, "") ?: ""
-        if (page == "global") return ""
-        val g = p.getString(bgKey("global", "uri"), "") ?: ""
-        return g
-    }
-
-    /** 0~100 */
-    fun bgAlpha(context: Context, page: String): Int {
-        val p = prefs(context)
-        val k = bgKey(page, "alpha")
-        if (p.contains(k)) return p.getInt(k, 100).coerceIn(0, 100)
-        if (page == "global") return 100
-        val gk = bgKey("global", "alpha")
-        return if (p.contains(gk)) p.getInt(gk, 100).coerceIn(0, 100) else 100
-    }
-
-    /** 0~25（dp） */
-    fun bgBlur(context: Context, page: String): Int {
-        val p = prefs(context)
-        val k = bgKey(page, "blur")
-        if (p.contains(k)) return p.getInt(k, 0).coerceIn(0, 25)
-        if (page == "global") return 0
-        val gk = bgKey("global", "blur")
-        return if (p.contains(gk)) p.getInt(gk, 0).coerceIn(0, 25) else 0
-    }
-
-
     /** 蓝牙歌词：把当前歌词行写进 MediaMetadata 的 Title（非标准协议，默认关闭）。 */
     fun btLyrics(context: Context): Boolean = prefs(context).getBoolean(K_BT_LYRICS, false)
 
@@ -233,67 +152,6 @@ object Settings {
     fun setDesktopLyrics(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(K_DESKTOP_LYRICS, on).apply()
     }
-
-    // ---------------- 桌面歌词样式 ----------------
-
-    var lyricsVersion by androidx.compose.runtime.mutableIntStateOf(0)
-        private set
-
-    private fun bumpLyrics() {
-        lyricsVersion++
-    }
-
-    /** 字号 12~32（默认 18） */
-    fun lyricsSize(context: Context): Int = prefs(context).getInt("lyrics_size", 18)
-    fun setLyricsSize(context: Context, v: Int) {
-        prefs(context).edit().putInt("lyrics_size", v.coerceIn(12, 32)).apply()
-        bumpLyrics()
-    }
-
-    /** 行数 1 或 2（默认 2：当前 + 下一行） */
-    fun lyricsLines(context: Context): Int = prefs(context).getInt("lyrics_lines", 2)
-    fun setLyricsLines(context: Context, v: Int) {
-        prefs(context).edit().putInt("lyrics_lines", if (v <= 1) 1 else 2).apply()
-        bumpLyrics()
-    }
-
-    /** 对齐：left / center / right（默认 center） */
-    fun lyricsAlign(context: Context): String = prefs(context).getString("lyrics_align", "center") ?: "center"
-    fun setLyricsAlign(context: Context, v: String) {
-        prefs(context).edit().putString("lyrics_align", v).apply()
-        bumpLyrics()
-    }
-
-    /** 整体透明度 30~100（默认 100） */
-    fun lyricsAlpha(context: Context): Int = prefs(context).getInt("lyrics_alpha", 100)
-    fun setLyricsAlpha(context: Context, v: Int) {
-        prefs(context).edit().putInt("lyrics_alpha", v.coerceIn(30, 100)).apply()
-        bumpLyrics()
-    }
-
-    /** 歌词偏移毫秒（-3000~3000，默认 0） */
-    fun lyricsOffset(context: Context): Int = prefs(context).getInt("lyrics_offset", 0)
-    fun setLyricsOffset(context: Context, v: Int) {
-        prefs(context).edit().putInt("lyrics_offset", v.coerceIn(-3000, 3000)).apply()
-        bumpLyrics()
-    }
-
-    /** 锁定位置（锁定时不可拖动，长按切换） */
-    fun lyricsLocked(context: Context): Boolean = prefs(context).getBoolean("lyrics_locked", false)
-    fun setLyricsLocked(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean("lyrics_locked", on).apply()
-        bumpLyrics()
-    }
-
-    /** 点击穿透（开启后歌词不接收触摸，需在设置里关闭） */
-    fun lyricsClickThrough(context: Context): Boolean = prefs(context).getBoolean("lyrics_click_through", false)
-    fun setLyricsClickThrough(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean("lyrics_click_through", on).apply()
-        bumpLyrics()
-    }
-
-    /** 背景使用 "lyrics" 页的 bg_* 配置（已在分页背景里） */
-
 
     /** 播放缓冲卡顿时是否允许自动降一档音质（默认允许）。 */
     /** 边听边存：播放时自动把这首歌下载到本地（等价于同步下载）。 */

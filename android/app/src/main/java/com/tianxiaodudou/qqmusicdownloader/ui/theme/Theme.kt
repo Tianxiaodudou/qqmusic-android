@@ -100,29 +100,8 @@ fun QQMusicTheme(content: @Composable () -> Unit) {
     SideEffect { ThemeStore.updateSystem(systemDark) }
 
     val dark = ThemeStore.dark
-    val baseColors = if (dark) DarkColors else LightColors
-
-    // 背景图/渐变模式下卡片、导航栏、播放条半透明，让背景透出来
-    val themeContext = LocalView.current.context
-    val bgVersion = com.tianxiaodudou.qqmusicdownloader.net.Settings.bgVersion
-    val bgActive = androidx.compose.runtime.remember(bgVersion) {
-        com.tianxiaodudou.qqmusicdownloader.net.Settings.bgMode(themeContext, "global") != "theme"
-    }
-    val colors = if (bgActive) {
-        baseColors.copy(
-            bgElevated = baseColors.bgElevated.copy(alpha = 0.55f),
-            surface1 = baseColors.surface1.copy(alpha = 0.62f),
-            surface2 = baseColors.surface2.copy(alpha = 0.72f),
-            surface3 = baseColors.surface3.copy(alpha = 0.55f),
-        )
-    } else {
-        baseColors
-    }
-    val skin = AppSkin(colors = colors)
-    val scheme = (if (dark) DarkScheme else LightScheme).copy(
-        surface = colors.surface1,
-        surfaceVariant = colors.surface3,
-    )
+    val skin = if (dark) AppSkin(colors = DarkColors) else AppSkin(colors = LightColors)
+    val scheme = if (dark) DarkScheme else LightScheme
 
     // 状态栏/导航栏图标跟随当前主题，浅色背景用深色图标
     val view = LocalView.current

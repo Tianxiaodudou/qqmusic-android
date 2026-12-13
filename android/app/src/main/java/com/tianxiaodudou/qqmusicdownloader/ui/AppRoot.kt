@@ -251,7 +251,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             }
         }
         Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 Column {
                     // 全局播放器常驻，不再随是否有歌曲而隐藏
@@ -259,22 +259,37 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                         onOpen = { showPlayer = true },
                         onQueue = { showQueueSheet = true },
                     )
-                    NavigationBar(containerColor = if (com.tianxiaodudou.qqmusicdownloader.net.Settings.bgMode(context, "global") != "theme") androidx.compose.ui.graphics.Color.Transparent else AppTheme.colors.bgElevated, tonalElevation = AppTheme.dimens.none) {
+                    NavigationBar(containerColor = AppTheme.colors.bgElevated, tonalElevation = AppTheme.dimens.none) {
                         Tab.entries.forEach { item ->
-                            // 搜索入口已挪到首页右上角，底栏不再占位
-                            if (item == Tab.Search) return@forEach
+                            if (item == Tab.Search) {
+                                // 搜索入口已挪到首页右上角，这个位置改成手动刷新首页
+                                NavigationBarItem(
+                                    selected = false,
+                                    onClick = {
+                                        if (tab != Tab.Home) tab = Tab.Home
+                                        HomeConfig.refresh()
+                                        Toast.makeText(context, "正在刷新首页…", Toast.LENGTH_SHORT).show()
+                                    },
+                                    icon = {
+                                        Icon(
+                                            Icons.Rounded.Refresh,
+                                            contentDescription = "刷新首页",
+                                            modifier = Modifier.size(AppTheme.dimens.iconLg),
+                                        )
+                                    },
+                                    label = { Text("刷新", fontSize = AppTheme.typography.badge.fontSize) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        indicatorColor = AppTheme.colors.brandSoft,
+                                    ),
+                                )
+                                return@forEach
+                            }
                             NavigationBarItem(
                                 modifier = Modifier.testTag("tab_" + item.name.lowercase()),
                                 selected = tab == item,
-                                onClick = {
-                                    // 首页按钮合并刷新：已在首页就刷新，否则先回首页
-                                    if (item == Tab.Home && tab == Tab.Home) {
-                                        HomeConfig.refresh()
-                                        Toast.makeText(context, "正在刷新首页…", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        tab = item
-                                    }
-                                },
+                                onClick = { tab = item },
                                 icon = {
                                     Icon(
                                         when (item) {
@@ -300,13 +315,6 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             },
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(inner)) {
-                val pageKey = when (tab) {
-                    Tab.Home -> "home"
-                    Tab.Search -> "search"
-                    Tab.Library -> "library"
-                    Tab.Mine -> "mine"
-                }
-                AppBackground(pageKey) {
                 when (tab) {
                     Tab.Home -> HomeScreen(
                         onPlay = { list, i -> playAt(list, i) },
@@ -327,7 +335,6 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                         onSwitchAccount = onSwitchAccount,
                         onLogout = onLogout,
                     )
-                }
                 }
             }
         }
@@ -356,8 +363,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
         }
 
         if (showDownloads && !showPlayer) {
-            AppBackground("downloads") {
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().height(AppTheme.dimens.topBarHeight).padding(horizontal = AppTheme.dimens.spacingXs), verticalAlignment = Alignment.CenterVertically) {
                         AppIconButton(onClick = { showDownloads = false }, modifier = Modifier.size(AppTheme.dimens.touchTarget)) {
@@ -367,7 +373,6 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                     }
                     DownloadsScreen()
                 }
-            }
             }
         }
 
@@ -383,9 +388,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(160)),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(140)),
         ) {
-            AppBackground("player") {
-                PlayerScreen(onExit = { showPlayer = false })
-            }
+            PlayerScreen(onExit = { showPlayer = false })
         }
     }
 }
@@ -393,15 +396,9 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
 @Composable
 private fun MiniPlayer(onOpen: () -> Unit, onQueue: () -> Unit) {
     val song = PlayerController.current
-    val miniCtx = androidx.compose.ui.platform.LocalContext.current
-    val miniBgActive = com.tianxiaodudou.qqmusicdownloader.net.Settings.bgMode(miniCtx, "global") != "theme"
     val dur = PlayerController.durationMs
     val pos = PlayerController.positionMs
-    Column(
-        Modifier.fillMaxWidth().background(
-            if (miniBgActive) androidx.compose.ui.graphics.Color.Transparent else AppTheme.colors.surface1,
-        ),
-    ) {
+    Column(Modifier.fillMaxWidth().background(AppTheme.colors.surface1)) {
         Box(Modifier.fillMaxWidth().height(AppTheme.dimens.trackThin).background(AppTheme.colors.progressTrack)) {
             if (dur > 0) {
                 Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(AppTheme.dimens.trackThin).background(MaterialTheme.colorScheme.primary))
@@ -578,8 +575,6 @@ private fun MinePage(
     var offsetCount by remember { mutableStateOf(Settings.offsetCount(context)) }
     var profile by remember { mutableStateOf<UserApi.Profile?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    var showBg by remember { mutableStateOf(false) }
-    var showLyricsStyle by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var downloading by remember { mutableStateOf(false) }
@@ -818,24 +813,6 @@ private fun MinePage(
         }
         FoldSection("歌词与外观", openSection == "lyric", onToggle = { toggleSection("lyric") }) {
             MineRow(
-                "歌词样式",
-                "字号 " + Settings.lyricsSize(context) + " · " +
-                    (if (Settings.lyricsLines(context) > 1) "2 行" else "1 行") + " · " +
-                    when (Settings.lyricsAlign(context)) {
-                        "left" -> "左对齐"
-                        "right" -> "右对齐"
-                        else -> "居中"
-                    },
-            ) { showLyricsStyle = true }
-            MineRow(
-                "页面背景",
-                when (Settings.bgMode(context, "global")) {
-                    "preset" -> "内置渐变：" + (BgPresets.list.firstOrNull { it.id == Settings.bgPreset(context, "global") }?.name ?: "")
-                    "image" -> "本地图片 · 透明度 " + Settings.bgAlpha(context, "global") + "%"
-                    else -> "跟随主题"
-                },
-            ) { showBg = true }
-            MineRow(
                 "桌面歌词",
                 if (desktopLyrics) "已开启 · 悬浮窗可拖动" else "已关闭 · 需要悬浮窗权限",
             ) {
@@ -1007,18 +984,6 @@ private fun MinePage(
             },
             confirmButton = { AppTextButton("关闭") { showTheme = false } },
         )
-    }
-
-    if (showLyricsStyle) {
-        AppSheet(onDismiss = { showLyricsStyle = false }) {
-            LyricsStyleSheet(onDismiss = { showLyricsStyle = false })
-        }
-    }
-
-    if (showBg) {
-        AppSheet(onDismiss = { showBg = false }) {
-            BackgroundSheet(onDismiss = { showBg = false })
-        }
     }
 
     if (showAbout) {

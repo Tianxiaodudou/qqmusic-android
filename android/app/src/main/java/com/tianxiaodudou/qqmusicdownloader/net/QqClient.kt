@@ -189,7 +189,7 @@ object QqClient {
             }
             val code = sub.optInt("code", -1)
             if (code != 0) {
-                throw QqError("接口错误 " + code + "：" + sub.optString("msg", sub.optString("errMsg", "")))
+                throw QqError("接口错误 " + code + "：" + sub.optString("msg", sub.optString("errMsg", "")), sub.optJSONObject("data"))
             }
             return sub.optJSONObject("data") ?: JSONObject()
         }
@@ -237,4 +237,4 @@ object QqClient {
     }
 }
 
-class QqError(message: String) : Exception(message)
+class QqError(message: String, val data: JSONObject? = null) : Exception(message)

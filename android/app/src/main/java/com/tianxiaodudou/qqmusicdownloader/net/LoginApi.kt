@@ -181,17 +181,25 @@ object LoginApi {
 
     // ---------------- 手机验证码 ----------------
 
-    fun sendSms(phone: String): String {
+    sealed class SmsResult {
+        data object Ok : SmsResult()
+        data class NeedCaptcha(val url: String) : SmsResult()
+        data class Fail(val message: String) : SmsResult()
+    }
+
+    fun sendSms(phone: String): SmsResult {
         val p = JSONObject().put("tmeAppid", "qqmusic").put("areaCode", "86").put("phoneNo", phone)
         return try {
             QqClient.cgi("music.login.LoginServer", "SendPhoneAuthCode", p, mapOf("tmeLoginMethod" to "3"))
-            "验证码已发送"
+            SmsResult.Ok
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
+            val url = (e as? QqClient.QqError)?.data?.optString("securityURL").orEmpty()
             when {
-                msg.contains("20276") -> "这台设备需要先过滑块验证：请用手机浏览器打开 y.qq.com 登录一次，再回来发验证码"
-                msg.contains("100001") -> "发送太频繁，过几分钟再试"
-                else -> "发送失败：" + msg
+                msg.contains("20276") && url.isNotEmpty() -> SmsResult.NeedCaptcha(url)
+                msg.contains("20276") -> SmsResult.Fail("需要滑块验证，但接口没返回验证地址，稍后再试")
+                msg.contains("100001") -> SmsResult.Fail("发送太频繁，过几分钟再试")
+                else -> SmsResult.Fail("发送失败：" + msg)
             }
         }
     }

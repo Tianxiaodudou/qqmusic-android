@@ -274,7 +274,25 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
     var code by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var captchaUrl by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    fun sendCode() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { LoginApi.sendSms(phone) }
+            busy = false
+            when (r) {
+                is LoginApi.SmsResult.Ok -> status = "验证码已发送"
+                is LoginApi.SmsResult.NeedCaptcha -> {
+                    captchaUrl = r.url
+                    status = "请先完成滑块验证"
+                }
+                is LoginApi.SmsResult.Fail -> status = r.message
+            }
+        }
+    }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         AppInput(
@@ -287,13 +305,7 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
         Spacer(Modifier.height(AppTheme.dimens.spacing10))
         AppSecondaryButton(
             enabled = !busy && phone.length >= 11,
-            onClick = {
-                busy = true
-                scope.launch {
-                    status = withContext(Dispatchers.IO) { runCatching { LoginApi.sendSms(phone) }.getOrElse { "发送失败：" + it.message } }
-                    busy = false
-                }
-            },
+            onClick = { sendCode() },
         ) { Text("发送验证码") }
         Spacer(Modifier.height(AppTheme.dimens.spacing10))
         AppInput(
@@ -320,5 +332,16 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
             Spacer(Modifier.height(AppTheme.dimens.spacing10))
             Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppTheme.typography.bodySmall.fontSize)
         }
+    }
+
+    captchaUrl?.let { url ->
+        CaptchaDialog(
+            url = url,
+            onDone = {
+                captchaUrl = null
+                sendCode()
+            },
+            onDismiss = { captchaUrl = null },
+        )
     }
 }

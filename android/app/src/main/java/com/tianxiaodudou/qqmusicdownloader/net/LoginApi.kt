@@ -194,7 +194,9 @@ object LoginApi {
             SmsResult.Ok
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
-            val url = (e as? QqError)?.data?.optString("securityURL").orEmpty()
+            val data = (e as? QqError)?.data
+            Diag.log("login", "sendSms error: " + msg + " data=" + (data?.toString() ?: ""))
+            val url = data?.optString("securityURL").orEmpty()
             when {
                 msg.contains("20276") && url.isNotEmpty() -> SmsResult.NeedCaptcha(url)
                 msg.contains("20276") -> SmsResult.Fail("需要滑块验证，但接口没返回验证地址，稍后再试")
@@ -222,10 +224,19 @@ object LoginApi {
             LoginResult.Ok(toSession(data, "手机用户", loginType = 0))
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
-            val url = (e as? QqError)?.data?.optString("securityURL").orEmpty()
+            val data = (e as? QqError)?.data
+            Diag.log("login", "smsLogin error: " + msg + " data=" + (data?.toString() ?: ""))
+            val url = data?.optString("securityURL").orEmpty()
             when {
                 msg.contains("20274") && url.isNotEmpty() -> LoginResult.NeedCaptcha(url)
-                msg.contains("20274") -> LoginResult.Fail("需要安全验证，但接口没返回验证地址，稍后再试")
+                // 上游错误码表：20274 = 账号绑定缺失（没绑微信/QQ/邮箱，腾讯不允许直接登录）
+                msg.contains("20274") -> LoginResult.Fail(
+                    "这个手机号账号缺少绑定（未绑定微信/QQ/邮箱），请用微信扫码登录，" +
+                        "或先在官方 App 里完成绑定后再试",
+                )
+                msg.contains("20271") -> LoginResult.Fail("验证码错误，请重新输入")
+                msg.contains("20272") -> LoginResult.Fail("账号绑定异常，请去官方 App 检查")
+                msg.contains("104604") -> LoginResult.Fail("登录太频繁，过几分钟再试")
                 else -> LoginResult.Fail("登录失败：" + msg)
             }
         }

@@ -28,6 +28,12 @@
    - API 差异用 `Build.VERSION.SDK_INT` 分支或 `runCatching` 降级，不要为了新 API 抬高 minSdk。
    - 任何「非官方/实验性」做法（自定义 DataSource、非标准协议等）必须在 PR/CHANGELOG 里显式说明取舍。
 
+## 版本号规则（强制）
+
+- 版本号必须是 `x.y.z` 三段，**每段只能是一位 0-9 的数字**；禁止 `3.4.10`、`3.10.0` 这类两位数段
+- 递增方式：`z` 在 0~9 内 +1；超过 9 进位（`y`+1、`z`=0）；`y` 超过 9 再进位（`x`+1、`y`=0、`z`=0）
+- git tag、CHANGELOG 的 `## vX.Y.Z` 段、Release 名称必须一致
+
 ## 1. 发布约定
 
 - 每次发版必须先更新 `CHANGELOG.md`（写成 `## vX.Y.Z` 段），CI 会把该段作为 Release 正文。

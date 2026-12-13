@@ -25,6 +25,8 @@ object UserApi {
         val remainDays: Int,
         val musicLevel: Int,
         val isVip: Boolean,
+        /** 超级会员（svip=1） */
+        val isSuper: Boolean = false,
         /** 普通会员（绿钻）到期时间，毫秒；0 表示没有。 */
         val normalVipEnd: Long = 0L,
         /** 超级会员（豪华绿钻）到期时间，毫秒；0 表示没有。 */
@@ -51,6 +53,7 @@ object UserApi {
                 "music.UnifiedHomepage.UnifiedHomepageSrv",
                 "GetHomepageHeader",
                 JSONObject().put("uin", s.uin).put("IsQueryTabDetail", 1),
+                style = QqClient.CommStyle.ANDROID,
             )
             val base = data.optJSONObject("Info")?.optJSONObject("BaseInfo") ?: data.optJSONObject("BaseInfo")
             if (base != null) {
@@ -72,11 +75,17 @@ object UserApi {
         var remainDays = 0
         var musicLevel = 0
         var isVip = false
+        var isSuper = false
         var normalVipEnd = 0L
         var superVipEnd = 0L
 
         runCatching {
-            val data = QqClient.cgi("VipLogin.VipLoginInter", "vip_login_base", JSONObject())
+            val data = QqClient.cgi(
+                "VipLogin.VipLoginInter",
+                "vip_login_base",
+                JSONObject(),
+                style = QqClient.CommStyle.ANDROID,
+            )
             val identity = data.optJSONObject("identity")
             val ui = data.optJSONObject("userinfo")
             musicLevel = ui?.optInt("music_level", 0) ?: 0
@@ -88,6 +97,7 @@ object UserApi {
             val year = identity?.optInt("yearflag", 0) ?: 0
             val svip = data.optInt("svip", 0)
             isVip = svip == 1 || huge == 1 || green == 1
+            isSuper = svip == 1
             vipLabel = when {
                 svip == 1 -> "超级会员"
                 huge == 1 -> if (hugeYear == 1) "豪华绿钻·年费" else "豪华绿钻"
@@ -111,13 +121,14 @@ object UserApi {
 
         val result = Profile(
             nickname, avatar, vipLabel, vipLevel, remainDays, musicLevel, isVip,
+            isSuper = isSuper,
             normalVipEnd = normalVipEnd,
             superVipEnd = superVipEnd,
         )
         cache = result
         cachedAt = now
         Account.isVip = result.isVip
-        Account.isSuper = result.superVipEnd > System.currentTimeMillis() || result.vipLabel.contains("超级")
+        Account.isSuper = result.isSuper
         return result
     }
 

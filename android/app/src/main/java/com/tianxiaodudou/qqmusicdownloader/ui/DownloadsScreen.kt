@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -186,7 +183,7 @@ private fun HeaderBar(
     }
 }
 
-/** 任务/历史统一行：紧凑两行（标题 + 歌手/音质/大小/文件状态），进行中才加进度条。 */
+/** 任务/历史统一行：无封面，两行文字高度；字段用小胶囊分隔。 */
 @Composable
 private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
     val context = LocalContext.current
@@ -195,9 +192,9 @@ private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
     val mid = task?.mid ?: h?.mid ?: return
     val title = task?.title ?: h?.title ?: ""
     val artist = task?.artist ?: h?.artist ?: ""
-    val albumMid = task?.albumMid ?: ""
     val quality = task?.quality ?: h?.quality ?: ""
     val size = task?.totalBytes?.takeIf { it > 0 } ?: (h?.size ?: 0L)
+    val state = task?.state
 
     // 本地是否存在：先查曲库索引（扫描会 prune），旧记录再兜底查 uri
     var exists by remember(h?.uri, mid) { mutableStateOf<Boolean?>(null) }
@@ -218,81 +215,79 @@ private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
         }
     }
 
+    val colors = AppTheme.colors
     Column(
         Modifier.fillMaxWidth()
-            .padding(horizontal = AppTheme.dimens.pagePadding, vertical = AppTheme.dimens.spacing2)
+            .padding(horizontal = AppTheme.dimens.pagePadding, vertical = AppTheme.dimens.spacing1)
             .clip(AppTheme.shapes.cardLarge)
-            .background(AppTheme.colors.surface1)
-            .padding(horizontal = AppTheme.dimens.spacingMd, vertical = AppTheme.dimens.spacing6),
+            .background(colors.surface1)
+            .padding(horizontal = AppTheme.dimens.spacingMd, vertical = AppTheme.dimens.spacing2),
     ) {
+        // 第一行：歌名 + 状态胶囊 + 操作
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SquareCover(url = coverOf(albumMid), dim = AppTheme.dimens.coverSm)
-            Spacer(Modifier.width(AppTheme.dimens.spacingSm))
             Text(
                 title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = AppTheme.typography.body,
-                color = AppTheme.colors.textPrimary,
+                color = colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(AppTheme.dimens.spacingXs))
-            if (task != null) {
-                StateBadge(task.state)
-            } else {
-                MiniChip("历史", AppTheme.colors.textSecondary, AppTheme.colors.surface3)
+            val fg = when (state) {
+                Downloader.State.DONE -> colors.success
+                Downloader.State.FAILED -> colors.error
+                Downloader.State.PAUSED, Downloader.State.QUEUED -> colors.textSecondary
+                else -> colors.brand
             }
+            val bg = when (state) {
+                Downloader.State.DONE -> colors.brandBorder
+                Downloader.State.FAILED -> colors.errorSoft
+                Downloader.State.PAUSED, Downloader.State.QUEUED -> colors.surface3
+                else -> colors.brandBorder
+            }
+            MiniChip(if (state != null) state.label else "历史", fg, bg, compact = true)
+            if (task != null) TaskActions(task)
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacing2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val bits = ArrayList<String>()
-            if (artist.isNotEmpty()) bits.add(artist)
-            if (quality.isNotEmpty()) bits.add(quality)
-            if (size > 0) bits.add(fmtBytes(size))
-            when (exists) {
-                true -> bits.add("文件在")
-                false -> bits.add("已删除")
-                null -> if (h != null && task == null) bits.add("旧记录")
+        // 第二行：歌手 / 音质 / 大小 / 文件状态，各自一个小胶囊
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (artist.isNotEmpty()) {
+                MiniChip(artist, colors.textSecondary, colors.surface3, compact = true)
             }
-            Text(
-                bits.joinToString(" · "),
-                style = AppTheme.typography.caption,
-                color = AppTheme.colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (task != null) {
-                TaskActions(task)
-            } else {
+            if (quality.isNotEmpty()) {
+                MiniChip(quality, colors.brand, colors.brandBorder, compact = true)
+            }
+            if (size > 0) {
+                MiniChip(fmtBytes(size), colors.textSecondary, colors.surface3, compact = true)
+            }
+            when (exists) {
+                true -> MiniChip("文件在", colors.success, colors.brandBorder, compact = true)
+                false -> MiniChip("已删除", colors.error, colors.errorSoft, compact = true)
+                null -> if (h != null && task == null) MiniChip("旧记录", colors.textTertiary, colors.surface3, compact = true)
+            }
+            Spacer(Modifier.weight(1f))
+            if (task == null) {
                 AppTextButton(text = "删除", onClick = {
                     h?.let { History.remove(context, it.path, it.time) }
                     onChanged()
                 })
             }
         }
-        if (task != null) {
-            val active = task.state == Downloader.State.RUNNING ||
-                task.state == Downloader.State.QUEUED ||
-                task.state == Downloader.State.PAUSED
-            if (active) {
-                AppLinearProgress(
-                    progress = if (task.state == Downloader.State.QUEUED) 0f else task.progress,
-                    modifier = Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacingXs),
-                )
-            }
-            if (task.state == Downloader.State.FAILED && task.error.isNotEmpty()) {
-                Text(
-                    task.error,
-                    style = AppTheme.typography.caption,
-                    color = AppTheme.colors.error,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = AppTheme.dimens.spacingXs),
-                )
-            }
+        if (state == Downloader.State.RUNNING || state == Downloader.State.QUEUED || state == Downloader.State.PAUSED) {
+            AppLinearProgress(
+                progress = if (state == Downloader.State.QUEUED) 0f else (task?.progress ?: 0f),
+                modifier = Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacingXs),
+            )
+        }
+        if (task != null && state == Downloader.State.FAILED && task.error.isNotEmpty()) {
+            Text(
+                task.error,
+                style = AppTheme.typography.caption,
+                color = colors.error,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = AppTheme.dimens.spacingXs),
+            )
         }
     }
 }
@@ -320,32 +315,6 @@ private fun TaskActions(task: Downloader.Task) {
     }
 }
 
-@Composable
-private fun StateBadge(state: Downloader.State) {
-    val colors = AppTheme.colors
-    val bg = when (state) {
-        Downloader.State.DONE -> colors.brandSoft
-        Downloader.State.FAILED -> colors.errorSoft
-        Downloader.State.PAUSED -> colors.surface3
-        else -> colors.brandSoft
-    }
-    val fg = when (state) {
-        Downloader.State.DONE -> colors.brand
-        Downloader.State.FAILED -> colors.error
-        Downloader.State.PAUSED -> colors.textSecondary
-        else -> colors.brand
-    }
-    Text(
-        state.label,
-        style = AppTheme.typography.badge,
-        color = fg,
-        modifier = Modifier
-            .clip(RoundedCornerShape(AppTheme.dimens.coverRadius))
-            .background(bg)
-            .padding(horizontal = AppTheme.dimens.spacingSm, vertical = AppTheme.dimens.spacing2),
-    )
-}
-
 private fun rankOf(t: Downloader.Task?): Int = when (t?.state) {
     Downloader.State.RUNNING -> 0
     Downloader.State.QUEUED -> 1
@@ -371,9 +340,6 @@ private fun detailText(task: Downloader.Task): String = when (task.state) {
     Downloader.State.DONE -> if (task.quality.isNotEmpty()) "已保存到下载目录 · " + task.quality else "已保存到下载目录"
     Downloader.State.FAILED -> "下载失败，点「重试」再来一次"
 }
-
-private fun coverOf(albumMid: String): String =
-    if (albumMid.isEmpty()) "" else "https://y.gtimg.cn/music/photo_new/T002R300x300M000" + albumMid + ".jpg"
 
 private fun fmtBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 B"

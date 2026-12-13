@@ -109,28 +109,38 @@ enum class Tab(val label: String) {
 fun AppRoot() {
     val context = LocalContext.current
     var session by remember { mutableStateOf(Session.load(context)) }
+    // 切换账号：不清当前登录态，只是回到登录/账号选择页
+    var showAccountPicker by remember { mutableStateOf(false) }
     PlayerController.attach(context)
     // 启动时校验登录票据：失效就直接回登录页，避免带着过期 cookie 一路报错
     LaunchedEffect(Unit) {
         if (session == null) return@LaunchedEffect
         val ok = runCatching { LoginApi.ensureFresh(context) }.getOrDefault(false)
         if (!ok) {
+            val dead = session
             com.tianxiaodudou.qqmusicdownloader.player.PlayerController.stopAndClear()
             com.tianxiaodudou.qqmusicdownloader.net.QqClient.session = null
             Session.clear(context)
+            // 过期账号直接删掉
+            if (dead != null) com.tianxiaodudou.qqmusicdownloader.net.AccountStore.remove(context, dead.uin)
             session = null
         }
     }
     val current = session
 
-    if (current == null) {
-        LoginScreen(onLoggedIn = { s ->
-            // 必须落盘：之前只更新内存，进程一重启就要重新扫码。
-            Session.save(context, s)
-            session = s
-        })
+    if (current == null || showAccountPicker) {
+        LoginScreen(
+            onLoggedIn = { s ->
+                // 必须落盘：之前只更新内存，进程一重启就要重新扫码。
+                Session.save(context, s)
+                com.tianxiaodudou.qqmusicdownloader.net.AccountStore.upsert(context, s)
+                session = s
+                showAccountPicker = false
+            },
+            onCancel = if (current != null) ({ showAccountPicker = false }) else null,
+        )
     } else {
-        MainScaffold(current, onLogout = {
+        MainScaffold(current, onSwitchAccount = { showAccountPicker = true }, onLogout = {
             // 退出登录必须把播放也停掉，否则服务继续放着、系统媒体键还能切歌
             com.tianxiaodudou.qqmusicdownloader.player.PlayerController.stopAndClear()
             Session.clear(context)
@@ -140,7 +150,7 @@ fun AppRoot() {
 }
 
 @Composable
-private fun MainScaffold(session: Session, onLogout: () -> Unit) {
+private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // 命令行控制：CliBridge 改 CliBus.nav，这里跟着切页（手机画面同步变化）
@@ -318,6 +328,7 @@ private fun MainScaffold(session: Session, onLogout: () -> Unit) {
                         dirLabel = dirLabel,
                         onPickDir = { pickDir.launch(null) },
                         onDownloads = { showDownloads = true },
+                        onSwitchAccount = onSwitchAccount,
                         onLogout = onLogout,
                     )
                 }
@@ -552,6 +563,7 @@ private fun MinePage(
     dirLabel: String,
     onPickDir: () -> Unit,
     onDownloads: () -> Unit,
+    onSwitchAccount: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -895,6 +907,11 @@ private fun MinePage(
             modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.dimens.pagePadding),
         )
         Spacer(Modifier.height(AppTheme.dimens.spacing10))
+        AppSecondaryButton(
+            onClick = onSwitchAccount,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppTheme.dimens.pagePadding),
+        ) { Text("切换账号") }
+        Spacer(Modifier.height(AppTheme.dimens.spacingXs))
         AppSecondaryButton(
             onClick = {
                 scope.launch { withContext(Dispatchers.IO) { runCatching { Extras.logout() } } }

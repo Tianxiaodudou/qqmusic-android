@@ -4,6 +4,10 @@ import android.graphics.BitmapFactory
 import com.tianxiaodudou.qqmusicdownloader.ui.theme.AppTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,18 +52,45 @@ import kotlinx.coroutines.withContext
 private enum class LoginMode(val label: String) { QQ("QQ 扫码"), WX("微信扫码"), SMS("手机验证码") }
 
 @Composable
-fun LoginScreen(onLoggedIn: (Session) -> Unit) {
+fun LoginScreen(onLoggedIn: (Session) -> Unit, onCancel: (() -> Unit)? = null) {
     var mode by remember { mutableStateOf(LoginMode.QQ) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun pick(s: Session) {
+        scope.launch {
+            val old = com.tianxiaodudou.qqmusicdownloader.net.QqClient.session
+            Session.save(context, s)
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { LoginApi.ensureFresh(context) }.getOrDefault(false)
+            }
+            if (ok) {
+                onLoggedIn(s)
+            } else {
+                // 过期账号直接删掉
+                com.tianxiaodudou.qqmusicdownloader.net.AccountStore.remove(context, s.uin)
+                if (old != null) Session.save(context, old) else Session.clear(context)
+                android.widget.Toast.makeText(context, "该账号登录已过期，请重新扫码", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(AppTheme.dimens.spacingXl),
+        modifier = Modifier.fillMaxSize().padding(AppTheme.dimens.spacingXl)
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
+        if (onCancel != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                AppTextButton(text = "← 返回", onClick = onCancel)
+            }
+        }
         Text("QQ音乐下载器", fontSize = AppTheme.typography.pageTitle.fontSize, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(AppTheme.dimens.spacingXs))
         Text("登录 QQ 音乐账号", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(AppTheme.dimens.pagePadding))
+        SavedAccounts(onPick = { pick(it) })
         Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.dimens.spacingSm)) {
             LoginMode.entries.forEach { m ->
                 FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) })
@@ -73,6 +104,63 @@ fun LoginScreen(onLoggedIn: (Session) -> Unit) {
         }
     }
 }
+
+/** 已登录账号列表：点一下直接切过去，过期的点开时自动删掉。 */
+@Composable
+private fun SavedAccounts(onPick: (Session) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var accounts by remember { mutableStateOf<List<Session>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        accounts = com.tianxiaodudou.qqmusicdownloader.net.AccountStore.list(context)
+    }
+    if (accounts.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = AppTheme.dimens.spacing18),
+        verticalArrangement = Arrangement.spacedBy(AppTheme.dimens.spacingSm),
+    ) {
+        Text("已登录账号", color = AppTheme.colors.textSecondary, fontSize = AppTheme.typography.bodySmall.fontSize)
+        accounts.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(AppTheme.shapes.cardSmall)
+                    .background(AppTheme.colors.surface1)
+                    .clickable { onPick(s) }
+                    .padding(AppTheme.dimens.spacingSm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                coil3.compose.AsyncImage(
+                    model = com.tianxiaodudou.qqmusicdownloader.net.UserApi.avatarOf(s.uin),
+                    contentDescription = null,
+                    modifier = Modifier.size(AppTheme.dimens.coverSm).clip(androidx.compose.foundation.shape.CircleShape),
+                )
+                Spacer(Modifier.width(AppTheme.dimens.spacingSm))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        s.nickname.ifEmpty { "QQ用户" },
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = AppTheme.colors.textPrimary,
+                        fontSize = AppTheme.typography.body.fontSize,
+                    )
+                    Text(
+                        loginLabel(s.loginType) + " · " + maskUin(s.uin),
+                        color = AppTheme.colors.textSecondary,
+                        fontSize = AppTheme.typography.caption.fontSize,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun loginLabel(t: Int): String = when (t) {
+    2 -> "QQ 登录"
+    1 -> "微信登录"
+    else -> "手机号登录"
+}
+
+private fun maskUin(uin: String): String =
+    if (uin.length <= 6) uin else uin.take(4) + "***" + uin.takeLast(2)
 
 @Composable
 private fun QrBlock(onLoggedIn: (Session) -> Unit, wechat: Boolean) {

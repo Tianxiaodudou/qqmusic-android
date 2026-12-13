@@ -23,6 +23,9 @@ object QqClient {
 
     private var store: CookieStore? = null
 
+    /** 应用上下文（guid 持久化要用）。 */
+    private var appContext: android.content.Context? = null
+
     /** Web 端 cookie 失效后置位：后续请求直接走 authst / 匿名，少一次白跑。 */
     @Volatile
     private var webAuthBroken = false
@@ -37,6 +40,7 @@ object QqClient {
     }
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (::http.isInitialized) return
         val jar = CookieStore(context.applicationContext)
         store = jar
@@ -48,11 +52,19 @@ object QqClient {
             .build()
     }
 
-    /** 设备 guid：QQ 接口用来标识一次播放请求，随便生成一次固定即可。 */
+    /** 设备 guid：持久化到本地，重启不变（vkey 返回的 purl 带 guid，稳定标识更稳）。 */
     val guid: String by lazy {
-        val bytes = ByteArray(16)
-        java.util.Random().nextBytes(bytes)
-        bytes.joinToString("") { String.format("%02X", it) }
+        val sp = appContext?.getSharedPreferences("qq_guid", android.content.Context.MODE_PRIVATE)
+        val old = sp?.getString("guid", null)
+        if (!old.isNullOrEmpty() && old.length == 32) {
+            old
+        } else {
+            val bytes = ByteArray(16)
+            java.util.Random().nextBytes(bytes)
+            val g = bytes.joinToString("") { String.format("%02X", it) }
+            sp?.edit()?.putString("guid", g)?.apply()
+            g
+        }
     }
 
     fun hash33(s: String, seed: Int = 0): Int {

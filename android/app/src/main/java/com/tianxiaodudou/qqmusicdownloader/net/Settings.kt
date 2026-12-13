@@ -174,6 +174,21 @@ object Settings {
         bgVersion++
     }
 
+    fun setBgUri(context: Context, page: String, v: String) {
+        prefs(context).edit().putString(bgKey(page, "uri"), v).apply()
+        bgVersion++
+    }
+
+    fun setBgAlpha(context: Context, page: String, v: Int) {
+        prefs(context).edit().putInt(bgKey(page, "alpha"), v.coerceIn(0, 100)).apply()
+        bgVersion++
+    }
+
+    fun setBgBlur(context: Context, page: String, v: Int) {
+        prefs(context).edit().putInt(bgKey(page, "blur"), v.coerceIn(0, 25)).apply()
+        bgVersion++
+    }
+
     fun bgUri(context: Context, page: String): String {
         val p = prefs(context)
         val k = bgKey(page, "uri")

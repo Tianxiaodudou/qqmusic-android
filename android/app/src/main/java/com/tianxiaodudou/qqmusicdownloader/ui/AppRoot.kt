@@ -823,9 +823,9 @@ private fun MinePage(
         FoldSection("歌词与外观", openSection == "lyric", onToggle = { toggleSection("lyric") }) {
             MineRow(
                 "页面背景",
-                when (Settings.bgMode(context)) {
-                    "preset" -> "内置渐变：" + (BgPresets.list.firstOrNull { it.id == Settings.bgPreset(context) }?.name ?: "")
-                    "image" -> "本地图片 · 透明度 " + Settings.bgAlpha(context) + "%"
+                when (Settings.bgMode(context, "global")) {
+                    "preset" -> "内置渐变：" + (BgPresets.list.firstOrNull { it.id == Settings.bgPreset(context, "global") }?.name ?: "")
+                    "image" -> "本地图片 · 透明度 " + Settings.bgAlpha(context, "global") + "%"
                     else -> "跟随主题"
                 },
             ) { showBg = true }

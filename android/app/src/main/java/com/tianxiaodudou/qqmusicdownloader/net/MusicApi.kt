@@ -351,6 +351,9 @@ object MusicApi {
             for (e in r.results) if (!results.containsKey(e.key)) results[e.key] = e.value
             if (urls.size >= codes.size) break
         }
+        if (urls.isEmpty()) {
+            Diag.log("cdn", "vkey empty codes=" + codes + " results=" + results)
+        }
         return StreamRef(urls, raws, sips, results)
     }
 

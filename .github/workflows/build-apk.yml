@@ -76,7 +76,7 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -o pipefail
-          gradle --build-cache --stacktrace assembleRelease test -PappVersion="$VERSION" 2>&1 | tee build.log
+          gradle --build-cache --configuration-cache --stacktrace assembleRelease test -PappVersion="$VERSION" 2>&1 | tee build.log
 
       - name: 构建失败时把错误写进注解
         if: steps.build.outcome == 'failure'

@@ -703,21 +703,32 @@ private fun MinePage(
         val dateFmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()) }
         val normalEnd = p?.normalVipEnd ?: 0L
         val superEnd = p?.superVipEnd ?: 0L
+        val svipEnd = p?.svipEnd ?: 0L
+        val nowMs = System.currentTimeMillis()
         if (normalEnd > 0) {
             Text(
-                "普通会员 " + dateFmt.format(java.util.Date(normalEnd)) + " 到期",
+                "绿钻 " + dateFmt.format(java.util.Date(normalEnd)) + " 到期",
                 fontSize = AppTheme.typography.caption.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (superEnd > 0) {
+        if (svipEnd > 0) {
+            val expired = svipEnd <= nowMs
             Text(
-                "豪华绿钻 " + dateFmt.format(java.util.Date(superEnd)) + " 到期",
+                "豪华绿钻 " + dateFmt.format(java.util.Date(svipEnd)) + (if (expired) " 已过期" else " 到期"),
                 fontSize = AppTheme.typography.caption.fontSize,
-                color = AppTheme.colors.warning,
+                color = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else AppTheme.colors.warning,
             )
         }
-        if (normalEnd <= 0 && superEnd <= 0) {
+        if (superEnd > 0) {
+            val expired = superEnd <= nowMs
+            Text(
+                "超级会员 " + dateFmt.format(java.util.Date(superEnd)) + (if (expired) " 已过期" else " 到期"),
+                fontSize = AppTheme.typography.caption.fontSize,
+                color = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else AppTheme.colors.warning,
+            )
+        }
+        if (normalEnd <= 0 && superEnd <= 0 && svipEnd <= 0) {
             Text(
                 if (isVip) "会员到期时间未知" else "未开通会员 · 开通可听无损",
                 fontSize = AppTheme.typography.caption.fontSize,

@@ -31,6 +31,8 @@ object UserApi {
         val normalVipEnd: Long = 0L,
         /** 超级会员（豪华绿钻）到期时间，毫秒；0 表示没有。 */
         val superVipEnd: Long = 0L,
+        /** 豪华绿钻（svip + data.send）到期时间，毫秒；0 表示没有。 */
+        val svipEnd: Long = 0L,
     )
 
     /** 供 UI 快速判断「这首歌有这个音质但账号没权限」用的缓存态。 */
@@ -78,6 +80,7 @@ object UserApi {
         var isSuper = false
         var normalVipEnd = 0L
         var superVipEnd = 0L
+        var svipEnd = 0L
 
         runCatching {
             val data = QqClient.cgi(
@@ -96,22 +99,26 @@ object UserApi {
             val green = identity?.optInt("vip", 0) ?: 0
             val year = identity?.optInt("yearflag", 0) ?: 0
             val svip = data.optInt("svip", 0)
-            // svip=1 是「豪华绿钻」（QQ 音乐体系里就是 Super Vip），不是更高的「超级会员」
+            // 实测：svip=豪华绿钻、HugeVip=超级会员
             isVip = svip == 1 || huge == 1 || green == 1
             isSuper = svip == 1 || huge == 1
             vipLabel = when {
+                huge == 1 -> if (hugeYear == 1) "超级会员·年费" else "超级会员"
                 svip == 1 -> if (year == 1) "豪华绿钻·年费" else "豪华绿钻"
-                huge == 1 -> if (hugeYear == 1) "豪华绿钻·年费" else "豪华绿钻"
                 green == 1 -> if (year == 1) "绿钻·年费" else "绿钻"
                 else -> "未开通"
             }
 
-            // 普通绿钻到期：identity.overdate（"2027-07-24 10:50:59"）
+            // 实测语义：svip=豪华绿钻、HugeVip=超级会员（上游注释正好相反）
+            // 绿钻到期：identity.overdate（"2027-07-24 10:50:59"）
             val overdate = identity?.optString("overdate").orEmpty()
             if (overdate.isNotEmpty()) normalVipEnd = parseDateMs(overdate)
-            // 豪华绿钻到期：data.send（"2027-07-24"），起 start = data.sstart
+            // 豪华绿钻到期：data.send（"2027-07-24"）
             val send = data.optString("send").orEmpty()
-            if (send.isNotEmpty()) superVipEnd = parseDateMs(send)
+            if (send.isNotEmpty()) svipEnd = parseDateMs(send)
+            // 超级会员到期：identity.HugeVipEnd（"2026-11-17 07:29:37"），过期后 HugeVip=0 但时间还在
+            val hugeEnd = identity?.optString("HugeVipEnd").orEmpty()
+            if (hugeEnd.isNotEmpty()) superVipEnd = parseDateMs(hugeEnd)
             val endMs = maxOf(normalVipEnd, superVipEnd)
             if (endMs > 0) {
                 remainDays = TimeUnit.MILLISECONDS.toDays(endMs - System.currentTimeMillis()).toInt().coerceAtLeast(0)
@@ -123,6 +130,7 @@ object UserApi {
             isSuper = isSuper,
             normalVipEnd = normalVipEnd,
             superVipEnd = superVipEnd,
+            svipEnd = svipEnd,
         )
         cache = result
         cachedAt = now

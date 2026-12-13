@@ -49,11 +49,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class LoginMode(val label: String) { QQ("QQ 扫码"), WX("微信扫码"), SMS("手机验证码") }
+private enum class LoginMode(val label: String) { WX("微信扫码"), SMS("手机验证码") }
 
 @Composable
 fun LoginScreen(onLoggedIn: (Session) -> Unit, onCancel: (() -> Unit)? = null) {
-    var mode by remember { mutableStateOf(LoginMode.QQ) }
+    // QQ 扫码接口（ptqrlogin）现在稳定返回 403，入口已移除
+    var mode by remember { mutableStateOf(LoginMode.WX) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -100,7 +101,6 @@ fun LoginScreen(onLoggedIn: (Session) -> Unit, onCancel: (() -> Unit)? = null) {
         }
         Spacer(Modifier.height(AppTheme.dimens.spacing18))
         when (mode) {
-            LoginMode.QQ -> QrBlock(onLoggedIn, wechat = false)
             LoginMode.WX -> QrBlock(onLoggedIn, wechat = true)
             LoginMode.SMS -> SmsBlock(onLoggedIn)
         }

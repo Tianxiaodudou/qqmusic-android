@@ -275,7 +275,16 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var captchaUrl by remember { mutableStateOf<String?>(null) }
+    var countdown by remember { mutableIntStateOf(0) }
+    var pendingLogin by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(countdown) {
+        if (countdown > 0) {
+            delay(1000)
+            countdown -= 1
+        }
+    }
 
     fun sendCode() {
         if (busy) return
@@ -284,13 +293,34 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
             val r = withContext(Dispatchers.IO) { LoginApi.sendSms(phone) }
             busy = false
             when (r) {
-                is LoginApi.SmsResult.Ok -> status = "验证码已发送"
+                is LoginApi.SmsResult.Ok -> {
+                    status = "验证码已发送"
+                    countdown = 60
+                }
                 is LoginApi.SmsResult.NeedCaptcha -> {
                     captchaUrl = r.url
+                    pendingLogin = false
                     status = "请先完成滑块验证"
                 }
                 is LoginApi.SmsResult.Fail -> status = r.message
             }
+        }
+    }
+
+    fun doLogin() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            when (val r = withContext(Dispatchers.IO) { LoginApi.smsLogin(phone, code) }) {
+                is LoginApi.LoginResult.Ok -> onLoggedIn(r.session)
+                is LoginApi.LoginResult.NeedCaptcha -> {
+                    captchaUrl = r.url
+                    pendingLogin = true
+                    status = "请先完成安全验证"
+                }
+                is LoginApi.LoginResult.Fail -> status = r.message
+            }
+            busy = false
         }
     }
 
@@ -304,9 +334,9 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
         )
         Spacer(Modifier.height(AppTheme.dimens.spacing10))
         AppSecondaryButton(
-            enabled = !busy && phone.length >= 11,
+            enabled = !busy && phone.length >= 11 && countdown == 0,
             onClick = { sendCode() },
-        ) { Text("发送验证码") }
+        ) { Text(if (countdown > 0) "重新发送(" + countdown + "s)" else "发送验证码") }
         Spacer(Modifier.height(AppTheme.dimens.spacing10))
         AppInput(
             value = code,
@@ -318,15 +348,7 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
         Spacer(Modifier.height(AppTheme.dimens.spacing14))
         AppPrimaryButton(
             enabled = !busy && phone.length >= 11 && code.length >= 4,
-            onClick = {
-                busy = true
-                scope.launch {
-                    val r = withContext(Dispatchers.IO) { runCatching { LoginApi.smsLogin(phone, code) } }
-                    busy = false
-                    r.onSuccess { onLoggedIn(it) }
-                        .onFailure { status = "登录失败：" + it.message }
-                }
-            },
+            onClick = { doLogin() },
         ) { Text("登录") }
         if (status.isNotEmpty()) {
             Spacer(Modifier.height(AppTheme.dimens.spacing10))
@@ -339,7 +361,7 @@ private fun SmsBlock(onLoggedIn: (Session) -> Unit) {
             url = url,
             onDone = {
                 captchaUrl = null
-                sendCode()
+                if (pendingLogin) doLogin() else sendCode()
             },
             onDismiss = { captchaUrl = null },
         )

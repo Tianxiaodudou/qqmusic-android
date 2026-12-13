@@ -194,7 +194,7 @@ object LoginApi {
             SmsResult.Ok
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
-            val url = (e as? QqClient.QqError)?.data?.optString("securityURL").orEmpty()
+            val url = (e as? QqError)?.data?.optString("securityURL").orEmpty()
             when {
                 msg.contains("20276") && url.isNotEmpty() -> SmsResult.NeedCaptcha(url)
                 msg.contains("20276") -> SmsResult.Fail("需要滑块验证，但接口没返回验证地址，稍后再试")
@@ -204,15 +204,31 @@ object LoginApi {
         }
     }
 
-    fun smsLogin(phone: String, code: String): Session {
+    sealed class LoginResult {
+        data class Ok(val session: Session) : LoginResult()
+        data class NeedCaptcha(val url: String) : LoginResult()
+        data class Fail(val message: String) : LoginResult()
+    }
+
+    fun smsLogin(phone: String, code: String): LoginResult {
         val p = JSONObject().put("code", code).put("loginMode", 1).put("phoneNo", phone)
-        val data = QqClient.cgi(
-            "music.login.LoginServer",
-            "Login",
-            p,
-            mapOf("tmeLoginMethod" to "3", "tmeLoginType" to "0"),
-        )
-        return toSession(data, "手机用户", loginType = 0)
+        return try {
+            val data = QqClient.cgi(
+                "music.login.LoginServer",
+                "Login",
+                p,
+                mapOf("tmeLoginMethod" to "3", "tmeLoginType" to "0"),
+            )
+            LoginResult.Ok(toSession(data, "手机用户", loginType = 0))
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            val url = (e as? QqError)?.data?.optString("securityURL").orEmpty()
+            when {
+                msg.contains("20274") && url.isNotEmpty() -> LoginResult.NeedCaptcha(url)
+                msg.contains("20274") -> LoginResult.Fail("需要安全验证，但接口没返回验证地址，稍后再试")
+                else -> LoginResult.Fail("登录失败：" + msg)
+            }
+        }
     }
 
     private fun toSession(data: JSONObject, fallbackNick: String, loginType: Int = 1): Session {

@@ -16,9 +16,10 @@ object SongSize {
         Settings.Quality.STANDARD -> song.size128.toLong()
         Settings.Quality.HIGH -> song.size320.toLong()
         Settings.Quality.LOSSLESS -> song.sizeFlac.toLong()
-        // Hi-Res / 母带的大小在 size_new 里（不同曲目给的档位数量不同）
-        Settings.Quality.HIRES -> song.sizeNew.firstOrNull { it > 0 }?.toLong() ?: 0L
-        Settings.Quality.MASTER -> song.sizeNew.lastOrNull { it > 0 }?.toLong() ?: 0L
+        // size_new 的档位顺序服务端并不保证：之前会把母带的 200+MB 显示成 Hi-Res，误导很大。
+        // 这两档宁可不显示大小（"—"），也不能给错数字。
+        Settings.Quality.HIRES -> 0L
+        Settings.Quality.MASTER -> 0L
         Settings.Quality.DOLBY -> song.sizeDolby.toLong()
     }
 

@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -211,7 +212,9 @@ fun SongListView(
                             Text(if (faved) "已收藏" else "收藏歌单", fontSize = AppTheme.typography.bodySmall.fontSize)
                         }
                     }
-                    AppTextButton(onClick = {
+                    AppTextButton(
+                        modifier = Modifier.testTag("toolbar_download_all"),
+                        onClick = {
                         if (selectable.isEmpty()) {
                             toast("没有可加入的歌曲")
                         } else {

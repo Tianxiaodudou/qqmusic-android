@@ -8,6 +8,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.tianxiaodudou.qqmusicdownloader.net.QqClient
@@ -33,7 +38,9 @@ class MainActivity : ComponentActivity() {
         com.tianxiaodudou.qqmusicdownloader.ui.CliBridge.start(this)
         setContent {
             QQMusicTheme {
-                AppRoot()
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    AppRoot()
+                }
             }
         }
     }

@@ -54,7 +54,7 @@ object CliBridge {
             }
         }.apply {
             isDaemon = true
-            name = "cli-bridge"
+            this.name = "cli-bridge"
             start()
         }
     }
@@ -82,7 +82,7 @@ object CliBridge {
                 }
                 res.put("cmd", name).put("time", System.currentTimeMillis())
                 writeResult(ctx, res)
-            }.apply { isDaemon = true; name = "cli-download"; start() }
+            }.apply { isDaemon = true; this.name = "cli-download"; start() }
             writeResult(ctx, JSONObject().put("ok", true).put("async", true).put("cmd", name))
             return
         }

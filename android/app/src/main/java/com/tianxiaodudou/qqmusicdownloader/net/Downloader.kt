@@ -70,7 +70,14 @@ object Downloader {
 
 
     /** 一次成功下载的产物：给历史记录与本地曲库用。 */
-    data class Saved(val path: String, val uri: android.net.Uri, val quality: Settings.Quality, val size: Long)
+    data class Saved(
+        val path: String,
+        val uri: android.net.Uri,
+        val quality: Settings.Quality,
+        val size: Long,
+        /** true = 本地已有同等或更高品质，本次没有真正下载 */
+        val skipped: Boolean = false,
+    )
 
     /** 同时下载数：再多会把带宽切碎，反而更慢。 */
     const val MAX_RUNNING = 2
@@ -104,6 +111,12 @@ object Downloader {
         appContext = app
         onMain {
             restoreIfNeeded(app)
+            // 本地已有不低于「要下载的档位」（按音质上限算）就直接跳过，不建任务
+            val local = LocalLibrary.info(app, song.mid)
+            if (local != null && local.quality >= Settings.quality(app).ordinal) {
+                toast("本地已有 " + LocalLibrary.qualityLabel(local.quality) + "，无需下载")
+                return@onMain
+            }
             songs[song.mid] = song
             val i = tasks.indexOfFirst { it.mid == song.mid }
             if (i >= 0) {
@@ -152,7 +165,13 @@ object Downloader {
             restoreIfNeeded(app)
             val base = System.currentTimeMillis()
             var seq = 0
+            var skipped = 0
             for (song in list) {
+                val local = LocalLibrary.info(app, song.mid)
+                if (local != null && local.quality >= Settings.quality(app).ordinal) {
+                    skipped++
+                    continue
+                }
                 songs[song.mid] = song
                 val i = tasks.indexOfFirst { it.mid == song.mid }
                 if (i >= 0) {
@@ -187,6 +206,7 @@ object Downloader {
             }
             persist()
             pump()
+            if (skipped > 0) toast("已跳过 " + skipped + " 首（本地已有同等或更高品质）")
         }
     }
 
@@ -293,10 +313,12 @@ object Downloader {
                     }
                     persist()
                 }
-                History.add(context, song, saved.path, saved.quality.label, saved.size, saved.uri.toString())
-                // 完成提示：前台 Toast + 后台通知（App 不在前台时也能看到）
-                toast("下载完成：" + song.name)
-                DownloadNotify.done(context, song.name, saved.quality.label + " · " + saved.path)
+                if (!saved.skipped) {
+                    History.add(context, song, saved.path, saved.quality.label, saved.size, saved.uri.toString())
+                    // 完成提示：前台 Toast + 后台通知（App 不在前台时也能看到）
+                    toast("下载完成：" + song.name)
+                    DownloadNotify.done(context, song.name, saved.quality.label + " · " + saved.path)
+                }
             } catch (e: CancellationException) {
                 // 暂停/取消：状态由调用方设置，这里不要覆盖
             } catch (e: Exception) {
@@ -325,6 +347,29 @@ object Downloader {
         val mid = song.mid
         var lastError = "没有可用音质"
         for (quality in Settings.Quality.BY_QUALITY) {
+            // 本地已有不低于这一档的文件：不用再下（比如设置母带，但账号只给到无损）
+            val local = LocalLibrary.info(context, mid)
+            if (local != null && local.quality >= quality.ordinal) {
+                onMain {
+                    update(mid) {
+                        it.copy(
+                            state = State.DONE,
+                            progress = 1f,
+                            speed = 0L,
+                            path = local.name,
+                            quality = LocalLibrary.qualityLabel(local.quality),
+                        )
+                    }
+                }
+                toast("本地已有 " + LocalLibrary.qualityLabel(local.quality) + "，跳过下载")
+                return Saved(
+                    path = local.name,
+                    uri = android.net.Uri.parse(local.uri),
+                    quality = Settings.Quality.entries[local.quality],
+                    size = local.size,
+                    skipped = true,
+                )
+            }
             onMain { update(mid) { it.copy(quality = quality.label) } }
             val got = runCatching { downloadQuality(context, song, quality) }
             if (got.isFailure) {
@@ -346,10 +391,16 @@ object Downloader {
             runCatching { Tagger.tag(context, src, song, Tagger.toLrc(mid), quality.label) }
             // 文件名固定「歌名_歌手_mid.后缀」，扫描目录时按这个格式还原曲目信息
             val name = safeName(song.name) + "_" + safeName(song.singers) + "_" + mid + "." + ext
+            val oldLocal = LocalLibrary.info(context, mid)
             val written = export(context, name, mime, src)
             val size = src.length()
             // 登记到本地库：下次放这首歌优先用这个文件
             LocalLibrary.add(context, mid, quality, written.uri, name, size)
+            // 旧的是更低品质：把旧文件删掉，避免同一首歌留两份
+            if (oldLocal != null && oldLocal.quality < quality.ordinal && oldLocal.uri != written.uri.toString()) {
+                runCatching { DirStore.delete(context, android.net.Uri.parse(oldLocal.uri)) }
+                History.removeByPath(context, oldLocal.name)
+            }
             runCatching { src.delete() }
             return Saved(written.displayPath, written.uri, quality, size)
         }

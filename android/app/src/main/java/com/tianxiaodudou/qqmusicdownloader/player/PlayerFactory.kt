@@ -24,6 +24,8 @@ object PlayerFactory {
             )
         }.getOrNull()
 
+        MediaCache.cache = cache
+
         // 叶子数据源：单连接 HTTP。节点由 CdnRouter 选就近 sip，
         // 参考实现（飞牛端）同样只有单连接，带宽足够，不需要多连接分段。
         val upstream: androidx.media3.datasource.DataSource.Factory =

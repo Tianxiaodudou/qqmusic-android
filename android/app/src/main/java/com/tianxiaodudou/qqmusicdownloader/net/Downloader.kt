@@ -425,6 +425,11 @@ object Downloader {
                 ?: throw IllegalStateException("没有 " + quality.label + " 明文直链")
             val ext = plainExt(quality)
             val out = tempFile(context, mid, ext)
+            // 边听边存：播放器已经完整缓存过这一档，直接导出，避免二次拉流
+            if (com.tianxiaodudou.qqmusicdownloader.player.MediaCache.copyCached(context, url, out)) {
+                Diag.log("dl", "从播放缓存导出 " + quality.label + " mid=" + mid)
+                return out to ext
+            }
             fetch(mid, url, out)
             return out to ext
         }.onFailure { Diag.log("dl", "plain " + quality.label + " failed mid=" + mid + " " + it.message) }

@@ -1,9 +1,7 @@
 name: 构建 APK
 
 on:
-  push:
-    tags: ['v*']
-  pull_request:
+  # 编译已改为本地执行（本地出包后直接上传 Release），工作流只保留手动兜底
   workflow_dispatch:
 
 # 同一分支/标签的新一轮推送直接取消旧的一轮，避免重复占用 runner

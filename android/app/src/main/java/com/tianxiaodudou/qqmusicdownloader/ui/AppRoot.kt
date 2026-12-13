@@ -116,6 +116,10 @@ fun AppRoot() {
     LaunchedEffect(Unit) {
         if (session == null) return@LaunchedEffect
         val ok = runCatching { LoginApi.ensureFresh(context) }.getOrDefault(false)
+        if (ok) {
+            // 迁移：老版本没账号列表，启动时把当前账号补进去
+            session?.let { com.tianxiaodudou.qqmusicdownloader.net.AccountStore.upsert(context, it) }
+        }
         if (!ok) {
             val dead = session
             com.tianxiaodudou.qqmusicdownloader.player.PlayerController.stopAndClear()

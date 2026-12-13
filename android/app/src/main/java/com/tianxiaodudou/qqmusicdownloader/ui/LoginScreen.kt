@@ -76,7 +76,9 @@ fun LoginScreen(onLoggedIn: (Session) -> Unit, onCancel: (() -> Unit)? = null) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(AppTheme.dimens.spacingXl)
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(AppTheme.dimens.spacingXl)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,

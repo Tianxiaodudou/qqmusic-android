@@ -25,7 +25,8 @@ object LocalImporter {
         if (!force && now - lastScanAt < 60_000L) return 0
         lastScanAt = now
         var count = 0
-        for (doc in runCatching { DirStore.list(context, tree) }.getOrDefault(emptyList())) {
+        val docs = runCatching { DirStore.list(context, tree) }.getOrDefault(emptyList())
+        for (doc in docs) {
             val ext = doc.name.substringAfterLast('.', "").lowercase()
             if (ext.isEmpty() || ext !in AUDIO_EXT) continue
             val m = NAME_RE.matchEntire(doc.name.substringBeforeLast('.')) ?: continue
@@ -49,6 +50,15 @@ object LocalImporter {
                 uri = doc.uri.toString(),
             )
             count++
+        }
+        // 目录里已经不存在（用户可能在文件管理器里删了）的 mid，从索引里移除，
+        // 否则列表标签会一直显示「本地」。
+        if (docs.isNotEmpty()) {
+            val present = HashSet<String>()
+            for (doc in docs) midOf(doc.name)?.let { present.add(it) }
+            for (mid in LocalLibrary.mids(context)) {
+                if (mid !in present) LocalLibrary.remove(context, mid)
+            }
         }
         return count
     }

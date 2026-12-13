@@ -77,6 +77,9 @@ object LocalLibrary {
         version++
     }
 
+    /** 当前索引里的全部 mid（扫描时用来清掉已不存在的文件）。 */
+    fun mids(context: Context): Set<String> = load(context).keys.toHashSet()
+
     /** 本地有没有这首歌（只看索引，不检查文件；列表/边听边存用）。 */
     fun info(context: Context, mid: String): Entry? = load(context)[mid]
 

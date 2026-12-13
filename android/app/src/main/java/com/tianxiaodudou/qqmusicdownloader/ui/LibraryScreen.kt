@@ -85,7 +85,9 @@ fun LibraryScreen(onPlay: (List<MusicApi.Song>, Int) -> Unit, onDownload: (Music
     LaunchedEffect(opened) {
         val p = opened ?: return@LaunchedEffect
         songs = null
-        val r = withContext(Dispatchers.IO) { runCatching { PlaylistApi.songs(p) } }
+        // 一次拉全：之前用默认的 num=100，100 首以上的歌单会被截断
+        val num = if (p.count > 0) p.count.coerceAtMost(1000) else 500
+        val r = withContext(Dispatchers.IO) { runCatching { PlaylistApi.songs(p, page = 1, num = num) } }
         r.onSuccess { songs = it }.onFailure { error = it.message ?: "歌曲加载失败"; songs = emptyList() }
     }
 

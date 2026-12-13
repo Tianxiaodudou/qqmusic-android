@@ -22,6 +22,33 @@ object SongSize {
         Settings.Quality.DOLBY -> song.sizeDolby.toLong()
     }
 
+    /**
+     * 下载顺序：按服务端给的**文件大小降序**（大的优先），母带放最后（账号常拿不到），
+     * 没有大小字段的 Hi-Res 放在无损之后；最后补齐所有档位，保证不会漏试。
+     */
+    fun downloadOrder(song: MusicApi.Song): List<Settings.Quality> {
+        val sizes = mapOf(
+            Settings.Quality.DOLBY to song.sizeDolby,
+            Settings.Quality.LOSSLESS to song.sizeFlac,
+            Settings.Quality.HIRES to song.sizeHires,
+            Settings.Quality.HIGH to song.size320,
+            Settings.Quality.STANDARD to song.size128,
+        )
+        val out = ArrayList<Settings.Quality>()
+        sizes.filter { it.value > 0 }
+            .entries
+            .sortedByDescending { it.value }
+            .forEach { out.add(it.key) }
+        if (song.sizeHires <= 0) {
+            // Hi-Res 没有大小：按 OGG640 < FLAC无损 的常识放在无损后面
+            val idx = out.indexOf(Settings.Quality.LOSSLESS).let { if (it >= 0) it + 1 else out.size }
+            out.add(idx, Settings.Quality.HIRES)
+        }
+        out.add(Settings.Quality.MASTER)
+        for (q in Settings.Quality.entries) if (q !in out) out.add(q)
+        return out
+    }
+
     /** 把「实际在播的音质」文案映射回档位；认不出来时返回 null。 */
     fun qualityOfLabel(label: String): Settings.Quality? = when {
         label.contains("母带") -> Settings.Quality.MASTER

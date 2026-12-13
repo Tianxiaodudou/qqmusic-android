@@ -21,6 +21,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.json.JSONArray
+import com.tianxiaodudou.qqmusicdownloader.player.AudioStats
+import com.tianxiaodudou.qqmusicdownloader.player.PlayerController
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -313,6 +315,10 @@ object Downloader {
                     }
                     persist()
                 }
+                // 边听边存/手动下载完成：如果正是当前播放的这首，立刻把播放页标签刷成「本地」
+                if (PlayerController.current?.mid == mid) {
+                    AudioStats.localPlayback = true
+                }
                 if (!saved.skipped) {
                     History.add(context, song, saved.path, saved.quality.label, saved.size, saved.uri.toString())
                     // 完成提示：前台 Toast + 后台通知（App 不在前台时也能看到）
@@ -346,7 +352,7 @@ object Downloader {
     private suspend fun downloadOne(context: Context, song: MusicApi.Song): Saved {
         val mid = song.mid
         var lastError = "没有可用音质"
-        for (quality in Settings.Quality.BY_QUALITY) {
+        for (quality in com.tianxiaodudou.qqmusicdownloader.player.SongSize.downloadOrder(song)) {
             // 本地已有不低于这一档的文件：不用再下（比如设置母带，但账号只给到无损）
             val local = LocalLibrary.info(context, mid)
             if (local != null && local.quality >= quality.ordinal) {

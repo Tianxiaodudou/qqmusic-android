@@ -110,6 +110,17 @@ fun AppRoot() {
     val context = LocalContext.current
     var session by remember { mutableStateOf(Session.load(context)) }
     PlayerController.attach(context)
+    // 启动时校验登录票据：失效就直接回登录页，避免带着过期 cookie 一路报错
+    LaunchedEffect(Unit) {
+        if (session == null) return@LaunchedEffect
+        val ok = runCatching { LoginApi.ensureFresh(context) }.getOrDefault(false)
+        if (!ok) {
+            com.tianxiaodudou.qqmusicdownloader.player.PlayerController.stopAndClear()
+            com.tianxiaodudou.qqmusicdownloader.net.QqClient.session = null
+            Session.clear(context)
+            session = null
+        }
+    }
     val current = session
 
     if (current == null) {

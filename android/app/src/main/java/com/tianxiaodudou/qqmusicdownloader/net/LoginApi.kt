@@ -231,8 +231,8 @@ object LoginApi {
                 msg.contains("20274") && url.isNotEmpty() -> LoginResult.NeedCaptcha(url)
                 // 上游错误码表：20274 = 账号绑定缺失（没绑微信/QQ/邮箱，腾讯不允许直接登录）
                 msg.contains("20274") -> LoginResult.Fail(
-                    "这个手机号账号缺少绑定（未绑定微信/QQ/邮箱），请用微信扫码登录，" +
-                        "或先在官方 App 里完成绑定后再试",
+                    "该手机号未注册或未绑定微信/QQ/邮箱，请先用微信扫码登录，" +
+                        "或去官方 App 注册/绑定后再试",
                 )
                 msg.contains("20271") -> LoginResult.Fail("验证码错误，请重新输入")
                 msg.contains("20272") -> LoginResult.Fail("账号绑定异常，请去官方 App 检查")

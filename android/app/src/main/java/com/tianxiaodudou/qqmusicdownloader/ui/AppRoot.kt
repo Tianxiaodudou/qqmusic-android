@@ -131,6 +131,24 @@ fun AppRoot() {
 private fun MainScaffold(session: Session, onLogout: () -> Unit) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    // 命令行控制：CliBridge 改 CliBus.nav，这里跟着切页（手机画面同步变化）
+    LaunchedEffect(CliBus.navTicket) {
+        tab = when (CliBus.navTarget) {
+            "home" -> Tab.Home
+            "search" -> Tab.Search
+            "library" -> Tab.Library
+            "mine" -> Tab.Mine
+            else -> tab
+        }
+    }
+    LaunchedEffect(tab) {
+        CliBus.currentTab = when (tab) {
+            Tab.Home -> "home"
+            Tab.Search -> "search"
+            Tab.Library -> "library"
+            Tab.Mine -> "mine"
+        }
+    }
     var showPlayer by remember { mutableStateOf(false) }
     // 从迷你播放器点「播放列表」时，打开播放器后直接弹队列面板
     var showQueueSheet by remember { mutableStateOf(false) }

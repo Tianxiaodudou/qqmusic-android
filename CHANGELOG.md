@@ -1,5 +1,18 @@
 # 更新日志
 
+## v3.1.0 (2026-12-13)
+
+### 命令行控制（纯 adb，不需要截图 / 图形界面）
+- 新增 `CliBridge`：往 `/sdcard/Android/data/<包名>/files/cli/in.json` 写一条 JSON 命令，
+  App 执行后把结果写回同目录 `out.json`，**手机画面随命令同步变化**
+- 命令一览：
+  - `state` 当前页 / 正在播放（本地还是在线）/ 队列 / 下载任务（状态、音质、路径、错误）
+  - `log` 诊断日志尾部 N 行
+  - `dump` 界面可点击元素的文本 + 屏幕坐标
+  - `nav` 切底部 tab（home/search/library/mine）、`openPlaylist` 打开歌单
+  - `downloadPlaylist` 后台下载歌单前 N 首、`play` / `toggle` / `pause`
+- `dump` 的坐标可直接配 `adb shell input tap x y`，覆盖所有可点击位置；全程不需要读取屏幕图像
+
 ## v3.0.0 (2026-12-13)
 
 ### 修「会员下载全是 OGG / 播放取不到地址」

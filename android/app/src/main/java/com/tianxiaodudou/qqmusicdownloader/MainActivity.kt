@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
         askNotificationPermission()
         enableEdgeToEdge()
         handleCliIntent(intent)
+        com.tianxiaodudou.qqmusicdownloader.ui.CliBridge.start(this)
         setContent {
             QQMusicTheme {
                 AppRoot()

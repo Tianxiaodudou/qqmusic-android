@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tianxiaodudou.qqmusicdownloader.net.Downloader
+import com.tianxiaodudou.qqmusicdownloader.net.LocalImporter
 import com.tianxiaodudou.qqmusicdownloader.net.LocalLibrary
 import com.tianxiaodudou.qqmusicdownloader.net.MusicApi
 import com.tianxiaodudou.qqmusicdownloader.net.PlaylistApi
@@ -139,6 +140,9 @@ fun SongListView(
         faved = false
         moreFor = null
         Favorites.ensureLoaded()
+        // 进入列表就后台扫一次下载目录：手动删掉的文件会从「本地」索引里清掉，标签随之消失
+        // （LocalImporter 内部 60 秒节流，不会每次都扫）
+        withContext(Dispatchers.IO) { runCatching { LocalImporter.scan(context) } }
         // 列表封面预加载，滚动到下一屏时不用现等
         withContext(Dispatchers.IO) {
             Covers.prefetch(

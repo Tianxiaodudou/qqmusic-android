@@ -36,7 +36,9 @@ object SongSize {
 
     fun fmt(bytes: Long): String {
         if (bytes <= 0) return "—"
-        val mb = bytes / 1024.0 / 1024.0
+        // 用十进制 MB（1000 进制），和系统文件管理器 / 下载管理显示的大小一致；
+        // 内嵌的标签+封面只有几十 KB，不影响这个量级。
+        val mb = bytes / 1000.0 / 1000.0
         return if (mb >= 100) String.format("%.0f MB", mb) else String.format("%.1f MB", mb)
     }
 }

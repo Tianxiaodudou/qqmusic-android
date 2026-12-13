@@ -35,15 +35,74 @@ object Tagger {
             )
             if (lyrics.isNotEmpty()) put(FieldKey.LYRICS, lyrics)
 
+            audio.commit()
+            // 封面：jaudiotagger 对 FLAC 的 PICTURE 块支持不可靠，FLAC 自己写块，其它容器仍走库
             val cover = coverFile(context, song)
             if (cover != null) {
                 runCatching {
-                    tag.deleteArtworkField()
-                    tag.setField(ArtworkFactory.createArtworkFromFile(cover))
+                    if (file.extension.equals("flac", true)) {
+                        val jpeg = cover.readBytes()
+                        val bmp = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+                        writeFlacPicture(file, jpeg, bmp?.width ?: 0, bmp?.height ?: 0)
+                    } else {
+                        val a2 = AudioFileIO.read(file)
+                        a2.tagOrCreateAndSetDefault.let {
+                            it.deleteArtworkField()
+                            it.setField(ArtworkFactory.createArtworkFromFile(cover))
+                        }
+                        a2.commit()
+                    }
                 }
                 cover.delete()
             }
-            audio.commit()
+        }
+    }
+
+    /** 直接改 FLAC 的 PICTURE 块（type 6），播放器/系统图库都能看到封面。 */
+    private fun writeFlacPicture(file: File, jpeg: ByteArray, width: Int, height: Int) {
+        runCatching {
+            val bytes = file.readBytes()
+            if (bytes.size < 8) return
+            if (bytes[0] != 'f'.code.toByte() || bytes[1] != 'L'.code.toByte()) return
+            var pos = 4
+            var last = false
+            val blocks = ArrayList<Pair<Int, ByteArray>>()
+            while (!last && pos + 4 <= bytes.size) {
+                val head = bytes[pos].toInt() and 0xFF
+                last = (head and 0x80) != 0
+                val type = head and 0x7F
+                val len = ((bytes[pos + 1].toInt() and 0xFF) shl 16) or
+                    ((bytes[pos + 2].toInt() and 0xFF) shl 8) or
+                    (bytes[pos + 3].toInt() and 0xFF)
+                if (pos + 4 + len > bytes.size) return
+                val data = bytes.copyOfRange(pos + 4, pos + 4 + len)
+                if (type != 6) blocks.add(type to data)
+                pos += 4 + len
+            }
+            val audio = bytes.copyOfRange(pos, bytes.size)
+
+            val mime = "image/jpeg".toByteArray(Charsets.US_ASCII)
+            val pic = java.io.ByteArrayOutputStream()
+            fun u32(v: Int) {
+                pic.write((v ushr 24) and 0xFF); pic.write((v ushr 16) and 0xFF)
+                pic.write((v ushr 8) and 0xFF); pic.write(v and 0xFF)
+            }
+            u32(3); u32(mime.size); pic.write(mime); u32(0)
+            u32(width); u32(height); u32(24); u32(0)
+            u32(jpeg.size); pic.write(jpeg)
+            blocks.add(6 to pic.toByteArray())
+
+            val out = java.io.ByteArrayOutputStream()
+            out.write(byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte()))
+            blocks.forEachIndexed { i, (type, data) ->
+                out.write(if (i == blocks.size - 1) 0x80 or type else type)
+                out.write((data.size ushr 16) and 0xFF)
+                out.write((data.size ushr 8) and 0xFF)
+                out.write(data.size and 0xFF)
+                out.write(data)
+            }
+            out.write(audio)
+            file.writeBytes(out.toByteArray())
         }
     }
 

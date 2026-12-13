@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     private fun handleCliIntent(intent: Intent?) {
         val playlistId = intent?.getStringExtra("download_playlist")?.trim().orEmpty()
         if (playlistId.isEmpty()) return
-        val limit = intent.getIntExtra("download_limit", 100).coerceIn(1, 500)
+        val limit = (intent?.getIntExtra("download_limit", 100) ?: 100).coerceIn(1, 500)
         val app = applicationContext
         Thread {
             runCatching {

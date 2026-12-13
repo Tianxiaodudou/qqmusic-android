@@ -1,6 +1,7 @@
 package com.tianxiaodudou.qqmusicdownloader
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -28,11 +29,45 @@ class MainActivity : ComponentActivity() {
         com.tianxiaodudou.qqmusicdownloader.ui.theme.ThemeStore.init(this)
         askNotificationPermission()
         enableEdgeToEdge()
+        handleCliIntent(intent)
         setContent {
             QQMusicTheme {
                 AppRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleCliIntent(intent)
+    }
+
+    /**
+     * 命令行下载入口（纯 adb 驱动，不依赖 UI）：
+     *   adb shell am start -n <pkg>/.MainActivity --es download_playlist <歌单id> [--ei download_limit 2]
+     * 用于自动化验证「下载最终拿到什么音质」。
+     */
+    private fun handleCliIntent(intent: Intent?) {
+        val playlistId = intent?.getStringExtra("download_playlist")?.trim().orEmpty()
+        if (playlistId.isEmpty()) return
+        val limit = intent.getIntExtra("download_limit", 100).coerceIn(1, 500)
+        val app = applicationContext
+        Thread {
+            runCatching {
+                val item = com.tianxiaodudou.qqmusicdownloader.net.PlaylistApi.Item(playlistId, "0", "", 0)
+                val songs = com.tianxiaodudou.qqmusicdownloader.net.PlaylistApi.songs(item, page = 1, num = limit)
+                val take = songs.take(limit)
+                com.tianxiaodudou.qqmusicdownloader.player.TrackCatalog.putAll(take)
+                com.tianxiaodudou.qqmusicdownloader.net.Downloader.attach(app)
+                com.tianxiaodudou.qqmusicdownloader.net.Downloader.enqueueAll(app, take)
+                com.tianxiaodudou.qqmusicdownloader.net.Diag.log(
+                    "cli",
+                    "download_playlist id=" + playlistId + " songs=" + take.size,
+                )
+            }.onFailure {
+                com.tianxiaodudou.qqmusicdownloader.net.Diag.log("cli", "download_playlist failed: " + it.message)
+            }
+        }.start()
     }
 
     private fun askNotificationPermission() {

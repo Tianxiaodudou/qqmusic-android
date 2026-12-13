@@ -319,7 +319,7 @@ fun SongListView(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontSize = AppTheme.typography.title.fontSize,
-                                lineHeight = 16.sp,
+                                lineHeight = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             if (localFile != null) {
@@ -335,7 +335,7 @@ fun SongListView(
                                 song.singers + "  ·  " + fmtDuration(song.interval),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                lineHeight = 13.sp,
+                                lineHeight = 12.sp,
                                 fontSize = AppTheme.typography.caption.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -499,7 +499,7 @@ fun MiniChip(
     Text(
         text,
         style = if (compact) {
-            AppTheme.typography.badge.copy(fontSize = 9.sp, lineHeight = 10.sp)
+            AppTheme.typography.badge.copy(fontSize = 9.sp, lineHeight = 9.sp)
         } else {
             AppTheme.typography.badge
         },

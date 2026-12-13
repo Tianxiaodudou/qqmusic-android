@@ -20,3 +20,6 @@ local.properties
 .env
 .env.local
 .env.*.local
+
+# 本机构建工具链（JDK / Android SDK）
+.tools/

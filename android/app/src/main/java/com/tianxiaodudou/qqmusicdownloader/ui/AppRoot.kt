@@ -261,35 +261,20 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                     )
                     NavigationBar(containerColor = AppTheme.colors.bgElevated, tonalElevation = AppTheme.dimens.none) {
                         Tab.entries.forEach { item ->
-                            if (item == Tab.Search) {
-                                // 搜索入口已挪到首页右上角，这个位置改成手动刷新首页
-                                NavigationBarItem(
-                                    selected = false,
-                                    onClick = {
-                                        if (tab != Tab.Home) tab = Tab.Home
-                                        HomeConfig.refresh()
-                                        Toast.makeText(context, "正在刷新首页…", Toast.LENGTH_SHORT).show()
-                                    },
-                                    icon = {
-                                        Icon(
-                                            Icons.Rounded.Refresh,
-                                            contentDescription = "刷新首页",
-                                            modifier = Modifier.size(AppTheme.dimens.iconLg),
-                                        )
-                                    },
-                                    label = { Text("刷新", fontSize = AppTheme.typography.badge.fontSize) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        indicatorColor = AppTheme.colors.brandSoft,
-                                    ),
-                                )
-                                return@forEach
-                            }
+                            // 搜索入口已挪到首页右上角，底栏不再占位
+                            if (item == Tab.Search) return@forEach
                             NavigationBarItem(
                                 modifier = Modifier.testTag("tab_" + item.name.lowercase()),
                                 selected = tab == item,
-                                onClick = { tab = item },
+                                onClick = {
+                                    // 首页按钮合并刷新：已在首页就刷新，否则先回首页
+                                    if (item == Tab.Home && tab == Tab.Home) {
+                                        HomeConfig.refresh()
+                                        Toast.makeText(context, "正在刷新首页…", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        tab = item
+                                    }
+                                },
                                 icon = {
                                     Icon(
                                         when (item) {

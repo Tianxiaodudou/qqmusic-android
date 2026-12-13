@@ -5,6 +5,7 @@ import com.tianxiaodudou.qqmusicdownloader.ui.AppSpinner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -488,10 +489,20 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable androidx.compose.founda
 
 /** 很小的胶囊标签：本地/在线/音质/大小统一用它，紧贴文字、只占一行 badge 的高度。 */
 @Composable
-fun MiniChip(text: String, fg: Color, bg: Color, modifier: Modifier = Modifier) {
+fun MiniChip(
+    text: String,
+    fg: Color,
+    bg: Color,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     Text(
         text,
-        style = AppTheme.typography.badge,
+        style = if (compact) {
+            AppTheme.typography.badge.copy(fontSize = 9.sp, lineHeight = 10.sp)
+        } else {
+            AppTheme.typography.badge
+        },
         color = fg,
         maxLines = 1,
         modifier = modifier

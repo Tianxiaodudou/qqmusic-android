@@ -319,7 +319,7 @@ fun SongListView(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 fontSize = AppTheme.typography.title.fontSize,
-                                lineHeight = 18.sp,
+                                lineHeight = 16.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             if (localFile != null) {
@@ -328,12 +328,14 @@ fun SongListView(
                                     text = "本地 · " + LocalLibrary.qualityLabel(localFile.quality) + sizeText,
                                     fg = AppTheme.colors.success,
                                     bg = AppTheme.colors.brandBorder,
+                                    compact = true,
                                 )
                             }
                             Text(
                                 song.singers + "  ·  " + fmtDuration(song.interval),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                lineHeight = 13.sp,
                                 fontSize = AppTheme.typography.caption.fontSize,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

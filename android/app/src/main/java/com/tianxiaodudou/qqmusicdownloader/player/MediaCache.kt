@@ -2,6 +2,7 @@ package com.tianxiaodudou.qqmusicdownloader.player
 
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -35,9 +36,18 @@ object MediaCache {
                     DefaultHttpDataSource.Factory().setUserAgent(QqClient.userAgent()),
                 )
             val source = factory.createDataSource()
-            source.open(DataSpec(Uri.parse(url)))
-            dest.outputStream().use { out ->
-                source.use { input -> input.transferTo(out) }
+            try {
+                source.open(DataSpec(Uri.parse(url)))
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = source.read(buf, 0, buf.size)
+                        if (n == C.RESULT_END_OF_INPUT) break
+                        out.write(buf, 0, n)
+                    }
+                }
+            } finally {
+                runCatching { source.close() }
             }
             dest.length() == len
         }.getOrDefault(false)

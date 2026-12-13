@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import com.tianxiaodudou.qqmusicdownloader.net.Downloader
 import com.tianxiaodudou.qqmusicdownloader.net.History
 import com.tianxiaodudou.qqmusicdownloader.net.LocalImporter
+import com.tianxiaodudou.qqmusicdownloader.net.LocalLibrary
 import com.tianxiaodudou.qqmusicdownloader.ui.theme.AppTheme
 
 private enum class Filter(val label: String) {
@@ -185,21 +186,26 @@ private fun HeaderBar(
     }
 }
 
-/** 任务/历史统一行：封面 + 标题歌手 + 音质/大小/状态 + 进度/操作。 */
+/** 任务/历史统一行：紧凑两行（标题 + 歌手/音质/大小/文件状态），进行中才加进度条。 */
 @Composable
 private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
     val context = LocalContext.current
     val task = row.task
     val h = row.history
-    val title = task?.title ?: h?.title ?: return
+    val mid = task?.mid ?: h?.mid ?: return
+    val title = task?.title ?: h?.title ?: ""
     val artist = task?.artist ?: h?.artist ?: ""
     val albumMid = task?.albumMid ?: ""
     val quality = task?.quality ?: h?.quality ?: ""
     val size = task?.totalBytes?.takeIf { it > 0 } ?: (h?.size ?: 0L)
 
-    // 历史记录（没有任务）才需要判断文件还在不在
-    var exists by remember(h?.uri) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(h?.uri) {
+    // 本地是否存在：先查曲库索引（扫描会 prune），旧记录再兜底查 uri
+    var exists by remember(h?.uri, mid) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(h?.uri, mid) {
+        if (LocalLibrary.info(context, mid) != null) {
+            exists = true
+            return@LaunchedEffect
+        }
         val uri = h?.uri.orEmpty()
         exists = if (uri.isEmpty()) {
             null
@@ -214,68 +220,47 @@ private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
 
     Column(
         Modifier.fillMaxWidth()
-            .padding(horizontal = AppTheme.dimens.pagePadding, vertical = AppTheme.dimens.spacingXs)
+            .padding(horizontal = AppTheme.dimens.pagePadding, vertical = AppTheme.dimens.spacing2)
             .clip(AppTheme.shapes.cardLarge)
             .background(AppTheme.colors.surface1)
-            .padding(AppTheme.dimens.spacingMd),
+            .padding(horizontal = AppTheme.dimens.spacingMd, vertical = AppTheme.dimens.spacing6),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SquareCover(url = coverOf(albumMid), dim = AppTheme.dimens.coverMd)
-            Spacer(Modifier.width(AppTheme.dimens.spacingMd))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = AppTheme.typography.title,
-                    color = AppTheme.colors.textPrimary,
-                )
-                if (artist.isNotEmpty()) {
-                    Text(
-                        artist,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = AppTheme.typography.caption,
-                        color = AppTheme.colors.textSecondary,
-                    )
-                }
-                Row(Modifier.padding(top = AppTheme.dimens.spacing2), verticalAlignment = Alignment.CenterVertically) {
-                    if (quality.isNotEmpty()) InfoChip(quality, AppTheme.colors.brand)
-                    if (size > 0) InfoChip(fmtBytes(size))
-                    if (task == null) {
-                        when (exists) {
-                            true -> InfoChip("文件在", AppTheme.colors.success)
-                            false -> InfoChip("已删除", AppTheme.colors.error)
-                            null -> InfoChip("旧记录", AppTheme.colors.textTertiary)
-                        }
-                    }
-                }
-            }
+            SquareCover(url = coverOf(albumMid), dim = AppTheme.dimens.coverSm)
             Spacer(Modifier.width(AppTheme.dimens.spacingSm))
-            if (task != null) StateBadge(task.state)
-        }
-
-        if (task != null) {
-            val active = task.state == Downloader.State.RUNNING ||
-                task.state == Downloader.State.QUEUED ||
-                task.state == Downloader.State.PAUSED
-            if (active) {
-                AppLinearProgress(
-                    progress = if (task.state == Downloader.State.QUEUED) 0f else task.progress,
-                    modifier = Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacingSm),
-                )
+            Text(
+                title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = AppTheme.typography.body,
+                color = AppTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(AppTheme.dimens.spacingXs))
+            if (task != null) {
+                StateBadge(task.state)
+            } else {
+                MiniChip("历史", AppTheme.colors.textSecondary, AppTheme.colors.surface3)
             }
         }
-
         Row(
-            Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacing6),
+            Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacing2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val bits = ArrayList<String>()
+            if (artist.isNotEmpty()) bits.add(artist)
+            if (quality.isNotEmpty()) bits.add(quality)
+            if (size > 0) bits.add(fmtBytes(size))
+            when (exists) {
+                true -> bits.add("文件在")
+                false -> bits.add("已删除")
+                null -> if (h != null && task == null) bits.add("旧记录")
+            }
             Text(
-                text = if (task != null) detailText(task) else (h?.path ?: ""),
+                bits.joinToString(" · "),
                 style = AppTheme.typography.caption,
                 color = AppTheme.colors.textSecondary,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -288,23 +273,28 @@ private fun DownloadRow(row: RowItem, onChanged: () -> Unit) {
                 })
             }
         }
-
-        if (task != null && task.state == Downloader.State.FAILED && task.error.isNotEmpty()) {
-            Text(
-                task.error,
-                style = AppTheme.typography.caption,
-                color = AppTheme.colors.error,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = AppTheme.dimens.spacingXs),
-            )
+        if (task != null) {
+            val active = task.state == Downloader.State.RUNNING ||
+                task.state == Downloader.State.QUEUED ||
+                task.state == Downloader.State.PAUSED
+            if (active) {
+                AppLinearProgress(
+                    progress = if (task.state == Downloader.State.QUEUED) 0f else task.progress,
+                    modifier = Modifier.fillMaxWidth().padding(top = AppTheme.dimens.spacingXs),
+                )
+            }
+            if (task.state == Downloader.State.FAILED && task.error.isNotEmpty()) {
+                Text(
+                    task.error,
+                    style = AppTheme.typography.caption,
+                    color = AppTheme.colors.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = AppTheme.dimens.spacingXs),
+                )
+            }
         }
     }
-}
-
-@Composable
-private fun InfoChip(text: String, color: Color = AppTheme.colors.textSecondary) {
-    MiniChip(text, color, AppTheme.colors.surface3, Modifier.padding(end = AppTheme.dimens.spacingXs))
 }
 
 @Composable

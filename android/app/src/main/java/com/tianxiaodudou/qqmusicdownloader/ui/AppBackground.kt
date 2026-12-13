@@ -72,6 +72,15 @@ fun AppBackground(page: String, modifier: Modifier = Modifier, content: @Composa
                 }
             }
         }
+        // 背景图/渐变上盖一层主题遮罩，保证文字与控件对比度
+        if (mode != "theme") {
+            val dark = com.tianxiaodudou.qqmusicdownloader.ui.theme.ThemeStore.dark
+            Box(
+                Modifier.fillMaxSize().background(
+                    if (dark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                ),
+            )
+        }
         content()
     }
 }

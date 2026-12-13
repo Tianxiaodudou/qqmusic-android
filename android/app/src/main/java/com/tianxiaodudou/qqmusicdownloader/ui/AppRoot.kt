@@ -259,7 +259,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                         onOpen = { showPlayer = true },
                         onQueue = { showQueueSheet = true },
                     )
-                    NavigationBar(containerColor = AppTheme.colors.bgElevated, tonalElevation = AppTheme.dimens.none) {
+                    NavigationBar(containerColor = if (com.tianxiaodudou.qqmusicdownloader.net.Settings.bgMode(context, "global") != "theme") androidx.compose.ui.graphics.Color.Transparent else AppTheme.colors.bgElevated, tonalElevation = AppTheme.dimens.none) {
                         Tab.entries.forEach { item ->
                             // 搜索入口已挪到首页右上角，底栏不再占位
                             if (item == Tab.Search) return@forEach
@@ -393,9 +393,15 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
 @Composable
 private fun MiniPlayer(onOpen: () -> Unit, onQueue: () -> Unit) {
     val song = PlayerController.current
+    val miniCtx = androidx.compose.ui.platform.LocalContext.current
+    val miniBgActive = com.tianxiaodudou.qqmusicdownloader.net.Settings.bgMode(miniCtx, "global") != "theme"
     val dur = PlayerController.durationMs
     val pos = PlayerController.positionMs
-    Column(Modifier.fillMaxWidth().background(AppTheme.colors.surface1)) {
+    Column(
+        Modifier.fillMaxWidth().background(
+            if (miniBgActive) androidx.compose.ui.graphics.Color.Transparent else AppTheme.colors.surface1,
+        ),
+    ) {
         Box(Modifier.fillMaxWidth().height(AppTheme.dimens.trackThin).background(AppTheme.colors.progressTrack)) {
             if (dur > 0) {
                 Box(Modifier.fillMaxWidth((pos.toFloat() / dur).coerceIn(0f, 1f)).height(AppTheme.dimens.trackThin).background(MaterialTheme.colorScheme.primary))

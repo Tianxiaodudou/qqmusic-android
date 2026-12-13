@@ -33,6 +33,8 @@ fun LyricsStyleSheet(onDismiss: () -> Unit) {
     var align by remember(version) { mutableStateOf(Settings.lyricsAlign(context)) }
     var alpha by remember(version) { mutableIntStateOf(Settings.lyricsAlpha(context)) }
     var offset by remember(version) { mutableIntStateOf(Settings.lyricsOffset(context)) }
+    var locked by remember(version) { mutableStateOf(Settings.lyricsLocked(context)) }
+    var clickThrough by remember(version) { mutableStateOf(Settings.lyricsClickThrough(context)) }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(AppTheme.dimens.spacingMd)) {
@@ -112,6 +114,25 @@ fun LyricsStyleSheet(onDismiss: () -> Unit) {
                     Settings.setLyricsOffset(context, offset)
                 },
                 valueRange = -3000f..3000f,
+            )
+
+            Spacer(Modifier.height(AppTheme.dimens.spacingSm))
+            Text("交互", color = AppTheme.colors.textSecondary, fontSize = AppTheme.typography.caption.fontSize)
+            Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.dimens.spacingXs)) {
+                AppChip(text = "锁定位置", selected = locked, onClick = {
+                    locked = !locked
+                    Settings.setLyricsLocked(context, locked)
+                })
+                AppChip(text = "点击穿透", selected = clickThrough, onClick = {
+                    clickThrough = !clickThrough
+                    Settings.setLyricsClickThrough(context, clickThrough)
+                })
+            }
+            Text(
+                "锁定后长按歌词可解锁；点击穿透后歌词不再接收触摸，需回到这里关闭",
+                color = AppTheme.colors.textSecondary,
+                fontSize = AppTheme.typography.caption.fontSize,
+                modifier = Modifier.padding(top = AppTheme.dimens.spacing1),
             )
 
             Spacer(Modifier.height(AppTheme.dimens.spacingSm))

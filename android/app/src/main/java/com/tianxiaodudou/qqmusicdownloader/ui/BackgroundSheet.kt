@@ -73,7 +73,11 @@ fun BackgroundSheet(onDismiss: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(AppTheme.colors.bgElevated.copy(alpha = 0.97f))
+            .verticalScroll(rememberScrollState()),
+    ) {
         Column(Modifier.padding(AppTheme.dimens.spacingMd)) {
             Text(
                 "页面背景",

@@ -278,6 +278,20 @@ object Settings {
         bumpLyrics()
     }
 
+    /** 锁定位置（锁定时不可拖动，长按切换） */
+    fun lyricsLocked(context: Context): Boolean = prefs(context).getBoolean("lyrics_locked", false)
+    fun setLyricsLocked(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("lyrics_locked", on).apply()
+        bumpLyrics()
+    }
+
+    /** 点击穿透（开启后歌词不接收触摸，需在设置里关闭） */
+    fun lyricsClickThrough(context: Context): Boolean = prefs(context).getBoolean("lyrics_click_through", false)
+    fun setLyricsClickThrough(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("lyrics_click_through", on).apply()
+        bumpLyrics()
+    }
+
     /** 背景使用 "lyrics" 页的 bg_* 配置（已在分页背景里） */
 
 

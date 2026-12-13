@@ -87,6 +87,9 @@ object DesktopLyrics {
         lp.gravity = Gravity.TOP or Gravity.START
         lp.x = prefs.getInt(K_X, 0)
         lp.y = prefs.getInt(K_Y, 240)
+        if (com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsClickThrough(ctx)) {
+            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
         v.attach(w, lp, prefs)
         runCatching { w.addView(v, lp) }.onFailure { return }
         view = v
@@ -156,6 +159,26 @@ object DesktopLyrics {
         private var scroll = 0f
         private var lastStep = 0L
 
+        private var words: List<com.tianxiaodudou.qqmusicdownloader.net.LyricApi.Word> = emptyList()
+        private var translation = ""
+        private var locked = false
+        private val gesture = android.view.GestureDetector(
+            appCtx,
+            object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onLongPress(e: MotionEvent) {
+                    val settings = com.tianxiaodudou.qqmusicdownloader.net.Settings
+                    val next = !settings.lyricsLocked(appCtx)
+                    settings.setLyricsLocked(appCtx, next)
+                    locked = next
+                    android.widget.Toast.makeText(
+                        appCtx,
+                        if (next) "桌面歌词已锁定位置，长按解锁" else "桌面歌词已解锁",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
+
         private var lines = 2
         private var align = "center"
         private var overall = 1f
@@ -184,6 +207,7 @@ object DesktopLyrics {
             align = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsAlign(appCtx)
             overall = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsAlpha(appCtx) / 100f
             offsetMs = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsOffset(appCtx).toLong()
+            locked = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsLocked(appCtx)
         }
 
         /** 背景图/渐变（跟随背景设置的「桌面歌词」页）。 */
@@ -225,7 +249,7 @@ object DesktopLyrics {
             applyConfig()
             val cur = LyricsRuntime.lines
             if (cur.isEmpty()) {
-                applyText("", "", 0f)
+                applyText("", "", "", emptyList(), 0f)
                 return
             }
             val t = PlayerController.positionNow() + offsetMs
@@ -235,7 +259,7 @@ object DesktopLyrics {
                 if (startAt <= t) i = k else break
             }
             if (i < 0) {
-                applyText("", if (lines > 1) cur[0].text else "", 0f)
+                applyText("", if (lines > 1) cur[0].text else "", "", emptyList(), 0f)
                 return
             }
             val lineObj = cur[i]
@@ -243,7 +267,7 @@ object DesktopLyrics {
                 ?: cur.getOrNull(i + 1)?.timeMs?.toLong()
                 ?: (lineObj.timeMs + 5000L)
             val nextText = if (lines > 1) cur.getOrNull(i + 1)?.text.orEmpty() else ""
-            applyText(lineObj.text, nextText, progressOf(lineObj, t, nextStart))
+            applyText(lineObj.text, nextText, lineObj.translation, lineObj.words, progressOf(lineObj, t, nextStart))
         }
 
         private fun progressOf(lineObj: com.tianxiaodudou.qqmusicdownloader.net.LyricApi.Line, t: Long, nextStart: Long): Float {
@@ -266,12 +290,20 @@ object DesktopLyrics {
             return (sung / total).coerceIn(0f, 1f)
         }
 
-        private fun applyText(current: String, next: String, p: Float) {
-            val changed = current != line || next != nextLine
+        private fun applyText(
+            current: String,
+            next: String,
+            tran: String = "",
+            wordList: List<com.tianxiaodudou.qqmusicdownloader.net.LyricApi.Word> = emptyList(),
+            p: Float = 0f,
+        ) {
+            val changed = current != line || next != nextLine || tran != translation
             if (!changed && kotlin.math.abs(p - progress) < 0.003f) return
             if (changed) {
                 line = current
                 nextLine = next
+                translation = tran
+                words = wordList
                 scroll = 0f
                 lineWidth = dimPaint.measureText(line)
                 nextWidth = nextPaint.measureText(nextLine)
@@ -358,23 +390,53 @@ object DesktopLyrics {
             canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
             val x1 = xFor(dimPaint, shown)
             dimPaint.alpha = (255 * overall).toInt()
-            canvas.drawText(shown, x1, baseline1, dimPaint)
-            if (line.isNotEmpty() && progress > 0f) {
-                canvas.save()
-                canvas.clipRect(leftBase, 0f, x1 + lineWidth * progress, height.toFloat())
-                sungPaint.alpha = (255 * overall).toInt()
-                canvas.drawText(shown, x1, baseline1, sungPaint)
-                canvas.restore()
+            val nowMs = PlayerController.positionNow() + offsetMs
+            if (words.isNotEmpty() && line.isNotEmpty()) {
+                // 真正的逐字高亮：按每个字的起止时间着色
+                var x = x1
+                for (w in words) {
+                    val wStart = w.startMs.toLong()
+                    val wEnd = wStart + w.durMs
+                    canvas.drawText(w.text, x, baseline1, dimPaint)
+                    val frac = when {
+                        nowMs >= wEnd -> 1f
+                        nowMs <= wStart -> 0f
+                        else -> ((nowMs - wStart).toFloat() / w.durMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    }
+                    if (frac > 0f) {
+                        canvas.save()
+                        canvas.clipRect(x, 0f, x + dimPaint.measureText(w.text) * frac, height.toFloat())
+                        sungPaint.alpha = (255 * overall).toInt()
+                        canvas.drawText(w.text, x, baseline1, sungPaint)
+                        canvas.restore()
+                    }
+                    x += dimPaint.measureText(w.text)
+                }
+            } else {
+                canvas.drawText(shown, x1, baseline1, dimPaint)
+                if (line.isNotEmpty() && progress > 0f) {
+                    canvas.save()
+                    canvas.clipRect(x1, 0f, x1 + lineWidth * progress, height.toFloat())
+                    sungPaint.alpha = (255 * overall).toInt()
+                    canvas.drawText(shown, x1, baseline1, sungPaint)
+                    canvas.restore()
+                }
             }
-            if (lineCount > 1 && nextLine.isNotEmpty()) {
-                nextPaint.alpha = (255 * overall).toInt()
-                canvas.drawText(nextLine, xFor(nextPaint, nextLine), baseline2, nextPaint)
+            if (lineCount > 1) {
+                // 有翻译显示翻译，没有就显示下一句
+                val sub = translation.ifEmpty { nextLine }
+                if (sub.isNotEmpty()) {
+                    nextPaint.alpha = (255 * overall).toInt()
+                    canvas.drawText(sub, xFor(nextPaint, sub), baseline2, nextPaint)
+                }
             }
             canvas.restore()
             if (overflow) postInvalidateOnAnimation()
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            gesture.onTouchEvent(event)
+            if (locked) return true
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX

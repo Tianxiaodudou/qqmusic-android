@@ -333,12 +333,23 @@ object MusicApi {
 
     fun streamBatchEx(song: Song, codes: List<String>): StreamRef {
         if (codes.isEmpty()) return StreamRef(emptyMap(), emptyMap(), emptyList())
-        val first = fetchBatch(song, codes, null)
-        if (first.urls.isNotEmpty()) return first
-        // 默认通道（Web -> Android -> 匿名）都没给可用直链时，显式用 Web 票据再要一次：
-        // 绿钻的播放权限在 Web 票据下往往更全。
-        val web = fetchBatch(song, codes, QqClient.CommStyle.WEB)
-        return if (web.urls.isNotEmpty()) web else first
+        // 两种票据的权限面不一样：Android(authst) 常能拿到无损，Web(cookie) 有时能拿到 Hi-Res。
+        // 之前「第一条不抛异常就返回」会停在 Web（接口成功但 purl 全空），于是会员也永远拿不到无损。
+        // 现在两条都请求、按 code 合并，谁有权限就用谁。
+        val styles = listOf(QqClient.CommStyle.ANDROID, QqClient.CommStyle.WEB, QqClient.CommStyle.ANON)
+        val urls = HashMap<String, String>()
+        val raws = HashMap<String, String>()
+        val results = HashMap<String, Int>()
+        val sips = ArrayList<String>()
+        for (st in styles) {
+            val r = fetchBatch(song, codes, st)
+            for (u in r.sips) if (!sips.contains(u)) sips.add(u)
+            for (e in r.urls) if (!urls.containsKey(e.key)) urls[e.key] = e.value
+            for (e in r.raws) if (!raws.containsKey(e.key)) raws[e.key] = e.value
+            for (e in r.results) if (!results.containsKey(e.key)) results[e.key] = e.value
+            if (urls.size >= codes.size) break
+        }
+        return StreamRef(urls, raws, sips, results)
     }
 
     private fun fetchBatch(song: Song, codes: List<String>, style: QqClient.CommStyle?): StreamRef {
@@ -424,9 +435,11 @@ object MusicApi {
 
     /** 任意加密档位（mflac/mgg/mmp4）的直链 + ekey。 */
     fun losslessOf(song: Song, code: String, ext: String): Pair<String, String>? {
-        val first = fetchEvkey(song, code, ext, null)
-        if (first != null) return first
-        return fetchEvkey(song, code, ext, QqClient.CommStyle.WEB)
+        // 加密音源的 ekey 只有 Android(authst) 票据才完整；Web 票据对会员档位一般直接 104003
+        for (st in listOf(QqClient.CommStyle.ANDROID, QqClient.CommStyle.WEB, QqClient.CommStyle.ANON)) {
+            fetchEvkey(song, code, ext, st)?.let { return it }
+        }
+        return null
     }
 
     private fun fetchEvkey(song: Song, code: String, ext: String, style: QqClient.CommStyle?): Pair<String, String>? {

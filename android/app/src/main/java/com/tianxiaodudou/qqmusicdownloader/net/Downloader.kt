@@ -324,7 +324,7 @@ object Downloader {
     private suspend fun downloadOne(context: Context, song: MusicApi.Song): Saved {
         val mid = song.mid
         var lastError = "没有可用音质"
-        for (quality in Settings.Quality.entries.sortedByDescending { it.ordinal }) {
+        for (quality in Settings.Quality.BY_QUALITY) {
             onMain { update(mid) { it.copy(quality = quality.label) } }
             val got = runCatching { downloadQuality(context, song, quality) }
             if (got.isFailure) {

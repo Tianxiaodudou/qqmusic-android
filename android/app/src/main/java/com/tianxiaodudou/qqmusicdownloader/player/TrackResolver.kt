@@ -72,9 +72,9 @@ object TrackResolver {
         ) {
             wanted = Settings.Quality.HIGH
         }
-        val chain = Settings.Quality.entries
+        // 按实际音质从高到低：无损 FLAC 排在 Hi-Res(OGG 640) 前面
+        val chain = Settings.Quality.BY_QUALITY
             .filter { it.ordinal <= wanted.ordinal }
-            .sortedByDescending { it.ordinal }
         val codes = chain.map { it.code }.filter { it.isNotEmpty() }.distinct()
         val ref = runCatching { MusicApi.streamBatchEx(song, codes) }
             .getOrDefault(MusicApi.StreamRef(emptyMap(), emptyMap(), emptyList()))

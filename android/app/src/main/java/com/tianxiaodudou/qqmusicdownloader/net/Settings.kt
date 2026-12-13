@@ -26,6 +26,15 @@ object Settings {
         HIRES("Hi-Res", "OGG 640 · 需会员", "O801", "O8M1", ".mgg", "ogg"),
         MASTER("臻品母带", "FLAC · 需超级会员", "AI00", "AIM0", ".mflac", "flac"),
         DOLBY("杜比全景声", "MP4 · 需超级会员", "D004", "D0M4", ".mmp4", "mp4"),
+        ;
+
+        companion object {
+            /**
+             * 实际音质从高到低：无损 FLAC(1411kbps) 高于 Hi-Res 的 OGG(640kbps)，
+             * 所以「无损」必须排在 Hi-Res 前面，否则会员会被降级去下 OGG。
+             */
+            val BY_QUALITY: List<Quality> = listOf(DOLBY, MASTER, LOSSLESS, HIRES, HIGH, STANDARD)
+        }
     }
 
     /** 歌词样式（偏好类，全局生效；与「歌词同步」的单曲时间偏移是两回事）。 */

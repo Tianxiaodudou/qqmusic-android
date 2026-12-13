@@ -105,20 +105,20 @@ object DesktopLyrics {
         params = null
     }
 
-    /** 两行歌词绘制。 */
+    /** 桌面歌词绘制：字号 / 行数 / 对齐 / 透明度 / 偏移 / 背景均可自定义。 */
     private class LyricView(ctx: Context) : View(ctx) {
 
+        private val appCtx = ctx
         private val colors = com.tianxiaodudou.qqmusicdownloader.ui.theme.ThemeStore.colors
         private val density = resources.displayMetrics.density
         private val screenW = resources.displayMetrics.widthPixels
         private val screenH = resources.displayMetrics.heightPixels
 
-        // 紧贴文字：水平 6dp、垂直 4dp、行距 2dp，另留 4dp 给描边光晕不被裁掉
         private val padH = 6f * density
         private val padV = 4f * density
         private val glow = 4f * density
         private val gap = 2f * density
-        private val textSize = 18f * density
+        private var textSize = 18f * density
 
         private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -135,19 +135,17 @@ object DesktopLyrics {
         }
         private val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.lyricInactive.toArgb()
-            textSize = this@LyricView.textSize
             typeface = Typeface.DEFAULT_BOLD
         }
         private val sungPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.lyricSung.toArgb()
-            textSize = this@LyricView.textSize
             typeface = Typeface.DEFAULT_BOLD
         }
         private val nextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.textSecondary.toArgb()
-            textSize = this@LyricView.textSize
             typeface = Typeface.DEFAULT_BOLD
         }
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val round = RectF()
 
         private var line = ""
@@ -158,6 +156,13 @@ object DesktopLyrics {
         private var scroll = 0f
         private var lastStep = 0L
 
+        private var lines = 2
+        private var align = "center"
+        private var overall = 1f
+        private var offsetMs = 0L
+        private var bgShade: android.graphics.Shader? = null
+        private var bgBitmap: android.graphics.Bitmap? = null
+
         private var win: WindowManager? = null
         private var lp: WindowManager.LayoutParams? = null
         private var prefs: android.content.SharedPreferences? = null
@@ -166,33 +171,79 @@ object DesktopLyrics {
             win = wm
             lp = params
             prefs = p
+            applyConfig()
+            loadBackground()
+        }
+
+        private fun applyConfig() {
+            textSize = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsSize(appCtx) * density
+            dimPaint.textSize = textSize
+            sungPaint.textSize = textSize
+            nextPaint.textSize = textSize
+            lines = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsLines(appCtx)
+            align = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsAlign(appCtx)
+            overall = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsAlpha(appCtx) / 100f
+            offsetMs = com.tianxiaodudou.qqmusicdownloader.net.Settings.lyricsOffset(appCtx).toLong()
+        }
+
+        /** 背景图/渐变（跟随背景设置的「桌面歌词」页）。 */
+        private fun loadBackground() {
+            bgShade = null
+            bgBitmap = null
+            val settings = com.tianxiaodudou.qqmusicdownloader.net.Settings
+            when (settings.bgMode(appCtx, "lyrics")) {
+                "preset" -> {
+                    val preset = com.tianxiaodudou.qqmusicdownloader.ui.BgPresets.list
+                        .firstOrNull { it.id == settings.bgPreset(appCtx, "lyrics") }
+                        ?: com.tianxiaodudou.qqmusicdownloader.ui.BgPresets.list.first()
+                    val colorsArray = preset.colors.map { android.graphics.Color.parseColor(String.format("#%08X", it)) }.toIntArray()
+                    bgShade = android.graphics.LinearGradient(
+                        0f, 0f, screenW.toFloat(), (textSize * 2 + gap + padV * 2).coerceAtLeast(1f), colorsArray, null,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                }
+                "image" -> {
+                    val uri = settings.bgUri(appCtx, "lyrics")
+                    if (uri.isNotEmpty()) {
+                        runCatching {
+                            appCtx.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { input ->
+                                bgBitmap = android.graphics.BitmapFactory.decodeStream(input)
+                            }
+                        }
+                        bgBitmap?.let {
+                            bgShade = android.graphics.BitmapShader(it, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                        }
+                    }
+                }
+            }
         }
 
         private val maxTextWidth: Float get() = (screenW - (padH + glow) * 2 - 16f * density)
 
         /** 直接按播放进度算当前句/下一句，避免两层 ticker 叠加造成换行延迟。 */
         fun refreshFromPlayer() {
+            applyConfig()
             val cur = LyricsRuntime.lines
             if (cur.isEmpty()) {
                 applyText("", "", 0f)
                 return
             }
-            val t = PlayerController.positionNow()
+            val t = PlayerController.positionNow() + offsetMs
             var i = -1
             for (k in cur.indices) {
-                // 用「行首第一个字的时间」判定换行，比行时间戳更贴近实际开口
                 val startAt = cur[k].words.firstOrNull()?.startMs?.toLong() ?: cur[k].timeMs.toLong()
                 if (startAt <= t) i = k else break
             }
             if (i < 0) {
-                applyText("", cur[0].text, 0f)
+                applyText("", if (lines > 1) cur[0].text else "", 0f)
                 return
             }
             val lineObj = cur[i]
             val nextStart = cur.getOrNull(i + 1)?.words?.firstOrNull()?.startMs?.toLong()
                 ?: cur.getOrNull(i + 1)?.timeMs?.toLong()
                 ?: (lineObj.timeMs + 5000L)
-            applyText(lineObj.text, cur.getOrNull(i + 1)?.text.orEmpty(), progressOf(lineObj, t, nextStart))
+            val nextText = if (lines > 1) cur.getOrNull(i + 1)?.text.orEmpty() else ""
+            applyText(lineObj.text, nextText, progressOf(lineObj, t, nextStart))
         }
 
         private fun progressOf(lineObj: com.tianxiaodudou.qqmusicdownloader.net.LyricApi.Line, t: Long, nextStart: Long): Float {
@@ -231,15 +282,18 @@ object DesktopLyrics {
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val w = (maxOf(minOf(lineWidth, maxTextWidth), minOf(nextWidth, maxTextWidth)) + (padH + glow) * 2)
+            val lineCount = if (lines > 1) 2 else 1
+            val widest = if (lineCount > 1) maxOf(lineWidth, nextWidth) else lineWidth
+            val w = (minOf(widest, maxTextWidth) + (padH + glow) * 2)
                 .toInt().coerceAtLeast((24 * density).toInt())
-            val h = (textSize * 2 + gap + (padV + glow) * 2).toInt()
+            val h = (textSize * lineCount + (if (lineCount > 1) gap else 0f) + (padV + glow) * 2).toInt()
             setMeasuredDimension(w, h)
         }
 
         fun clampInto(p: WindowManager.LayoutParams) {
             val w = measuredWidth.takeIf { it > 0 } ?: (maxTextWidth + (padH + glow) * 2).toInt()
-            val h = measuredHeight.takeIf { it > 0 } ?: (textSize * 2 + gap + (padV + glow) * 2).toInt()
+            val lineCount = if (lines > 1) 2 else 1
+            val h = measuredHeight.takeIf { it > 0 } ?: (textSize * lineCount + (padV + glow) * 2).toInt()
             p.x = p.x.coerceIn(0, (screenW - w).coerceAtLeast(0))
             p.y = p.y.coerceIn(0, (screenH - h).coerceAtLeast(0))
         }
@@ -258,20 +312,33 @@ object DesktopLyrics {
             val inset = glow * 0.6f
             round.set(inset, inset, width - inset, height - inset)
             val radius = 9f * density
-            canvas.drawRoundRect(round, radius, radius, back)
 
-            // 荧光描边：由外到内叠 3 层低透明度粗边 + 1 层亮边，模拟发光
+            // 背景：跟随主题（半透明卡片）/ 内置渐变 / 本地图片
+            val settings = com.tianxiaodudou.qqmusicdownloader.net.Settings
+            val bgAlpha = settings.bgAlpha(appCtx, "lyrics") / 100f
+            val bgMode = settings.bgMode(appCtx, "lyrics")
+            if (bgMode != "theme" && bgShade != null) {
+                bgPaint.shader = bgShade
+                bgPaint.alpha = (255 * bgAlpha * overall).toInt()
+                canvas.drawRoundRect(round, radius, radius, bgPaint)
+            } else {
+                back.alpha = (255 * overall).toInt()
+                canvas.drawRoundRect(round, radius, radius, back)
+            }
+
+            // 荧光描边
             val glowLayers = arrayOf(3.2f to 40, 2.2f to 80, 1.3f to 140)
             for ((w, a) in glowLayers) {
                 framePaint.strokeWidth = w * density
-                framePaint.alpha = a
+                framePaint.alpha = (a * overall).toInt()
                 canvas.drawRoundRect(round, radius, radius, framePaint)
             }
             framePaint.strokeWidth = 1.1f * density
-            framePaint.alpha = 235
+            framePaint.alpha = (235 * overall).toInt()
             canvas.drawRoundRect(round, radius, radius, framePaint)
 
-            val left = padH + glow
+            val leftBase = padH + glow
+            val lineCount = if (lines > 1) 2 else 1
             val baseline1 = glow + padV + textSize * 0.92f
             val baseline2 = baseline1 + gap + textSize * 0.95f
 
@@ -280,17 +347,28 @@ object DesktopLyrics {
             stepScroll()
             val offset = if (overflow) scroll else 0f
 
+            fun xFor(paint: Paint, text: String): Float = when {
+                overflow -> leftBase - offset
+                align == "left" -> leftBase
+                align == "right" -> width - leftBase - paint.measureText(text)
+                else -> (width - paint.measureText(text)) / 2f
+            }
+
             canvas.save()
-            canvas.clipRect(left, 0f, width - left, height.toFloat())
-            canvas.drawText(shown, left - offset, baseline1, dimPaint)
+            canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+            val x1 = xFor(dimPaint, shown)
+            dimPaint.alpha = (255 * overall).toInt()
+            canvas.drawText(shown, x1, baseline1, dimPaint)
             if (line.isNotEmpty() && progress > 0f) {
                 canvas.save()
-                canvas.clipRect(left, 0f, left + lineWidth * progress - offset, height.toFloat())
-                canvas.drawText(shown, left - offset, baseline1, sungPaint)
+                canvas.clipRect(leftBase, 0f, x1 + lineWidth * progress, height.toFloat())
+                sungPaint.alpha = (255 * overall).toInt()
+                canvas.drawText(shown, x1, baseline1, sungPaint)
                 canvas.restore()
             }
-            if (nextLine.isNotEmpty()) {
-                canvas.drawText(nextLine, left, baseline2, nextPaint)
+            if (lineCount > 1 && nextLine.isNotEmpty()) {
+                nextPaint.alpha = (255 * overall).toInt()
+                canvas.drawText(nextLine, xFor(nextPaint, nextLine), baseline2, nextPaint)
             }
             canvas.restore()
             if (overflow) postInvalidateOnAnimation()

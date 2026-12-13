@@ -234,6 +234,53 @@ object Settings {
         prefs(context).edit().putBoolean(K_DESKTOP_LYRICS, on).apply()
     }
 
+    // ---------------- 桌面歌词样式 ----------------
+
+    var lyricsVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    private fun bumpLyrics() {
+        lyricsVersion++
+    }
+
+    /** 字号 12~32（默认 18） */
+    fun lyricsSize(context: Context): Int = prefs(context).getInt("lyrics_size", 18)
+    fun setLyricsSize(context: Context, v: Int) {
+        prefs(context).edit().putInt("lyrics_size", v.coerceIn(12, 32)).apply()
+        bumpLyrics()
+    }
+
+    /** 行数 1 或 2（默认 2：当前 + 下一行） */
+    fun lyricsLines(context: Context): Int = prefs(context).getInt("lyrics_lines", 2)
+    fun setLyricsLines(context: Context, v: Int) {
+        prefs(context).edit().putInt("lyrics_lines", if (v <= 1) 1 else 2).apply()
+        bumpLyrics()
+    }
+
+    /** 对齐：left / center / right（默认 center） */
+    fun lyricsAlign(context: Context): String = prefs(context).getString("lyrics_align", "center") ?: "center"
+    fun setLyricsAlign(context: Context, v: String) {
+        prefs(context).edit().putString("lyrics_align", v).apply()
+        bumpLyrics()
+    }
+
+    /** 整体透明度 30~100（默认 100） */
+    fun lyricsAlpha(context: Context): Int = prefs(context).getInt("lyrics_alpha", 100)
+    fun setLyricsAlpha(context: Context, v: Int) {
+        prefs(context).edit().putInt("lyrics_alpha", v.coerceIn(30, 100)).apply()
+        bumpLyrics()
+    }
+
+    /** 歌词偏移毫秒（-3000~3000，默认 0） */
+    fun lyricsOffset(context: Context): Int = prefs(context).getInt("lyrics_offset", 0)
+    fun setLyricsOffset(context: Context, v: Int) {
+        prefs(context).edit().putInt("lyrics_offset", v.coerceIn(-3000, 3000)).apply()
+        bumpLyrics()
+    }
+
+    /** 背景使用 "lyrics" 页的 bg_* 配置（已在分页背景里） */
+
+
     /** 播放缓冲卡顿时是否允许自动降一档音质（默认允许）。 */
     /** 边听边存：播放时自动把这首歌下载到本地（等价于同步下载）。 */
     fun listenAndSave(context: Context): Boolean = prefs(context).getBoolean(K_LISTEN_SAVE, false)

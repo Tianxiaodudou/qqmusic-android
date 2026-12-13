@@ -302,7 +302,7 @@ fun PlayerScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Ink)) {
+    Box(Modifier.fillMaxSize()) {
         // ---- 背景：封面高斯模糊 + 缓慢呼吸 ----
         if (cover.isNotEmpty()) {
             val breathTransition = rememberInfiniteTransition(label = "bgBreath")

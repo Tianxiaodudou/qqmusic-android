@@ -356,7 +356,8 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
         }
 
         if (showDownloads && !showPlayer) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            AppBackground("downloads") {
+            Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().height(AppTheme.dimens.topBarHeight).padding(horizontal = AppTheme.dimens.spacingXs), verticalAlignment = Alignment.CenterVertically) {
                         AppIconButton(onClick = { showDownloads = false }, modifier = Modifier.size(AppTheme.dimens.touchTarget)) {
@@ -366,6 +367,7 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
                     }
                     DownloadsScreen()
                 }
+            }
             }
         }
 
@@ -381,7 +383,9 @@ private fun MainScaffold(session: Session, onSwitchAccount: () -> Unit, onLogout
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(160)),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(140)),
         ) {
-            PlayerScreen(onExit = { showPlayer = false })
+            AppBackground("player") {
+                PlayerScreen(onExit = { showPlayer = false })
+            }
         }
     }
 }
@@ -569,6 +573,7 @@ private fun MinePage(
     var profile by remember { mutableStateOf<UserApi.Profile?>(null) }
     var showAbout by remember { mutableStateOf(false) }
     var showBg by remember { mutableStateOf(false) }
+    var showLyricsStyle by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var downloading by remember { mutableStateOf(false) }
@@ -807,6 +812,16 @@ private fun MinePage(
         }
         FoldSection("歌词与外观", openSection == "lyric", onToggle = { toggleSection("lyric") }) {
             MineRow(
+                "歌词样式",
+                "字号 " + Settings.lyricsSize(context) + " · " +
+                    (if (Settings.lyricsLines(context) > 1) "2 行" else "1 行") + " · " +
+                    when (Settings.lyricsAlign(context)) {
+                        "left" -> "左对齐"
+                        "right" -> "右对齐"
+                        else -> "居中"
+                    },
+            ) { showLyricsStyle = true }
+            MineRow(
                 "页面背景",
                 when (Settings.bgMode(context, "global")) {
                     "preset" -> "内置渐变：" + (BgPresets.list.firstOrNull { it.id == Settings.bgPreset(context, "global") }?.name ?: "")
@@ -986,6 +1001,12 @@ private fun MinePage(
             },
             confirmButton = { AppTextButton("关闭") { showTheme = false } },
         )
+    }
+
+    if (showLyricsStyle) {
+        AppSheet(onDismiss = { showLyricsStyle = false }) {
+            LyricsStyleSheet(onDismiss = { showLyricsStyle = false })
+        }
     }
 
     if (showBg) {

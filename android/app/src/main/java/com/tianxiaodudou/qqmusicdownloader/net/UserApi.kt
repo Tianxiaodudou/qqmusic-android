@@ -96,10 +96,11 @@ object UserApi {
             val green = identity?.optInt("vip", 0) ?: 0
             val year = identity?.optInt("yearflag", 0) ?: 0
             val svip = data.optInt("svip", 0)
+            // svip=1 是「豪华绿钻」（QQ 音乐体系里就是 Super Vip），不是更高的「超级会员」
             isVip = svip == 1 || huge == 1 || green == 1
-            isSuper = svip == 1
+            isSuper = svip == 1 || huge == 1
             vipLabel = when {
-                svip == 1 -> "超级会员"
+                svip == 1 -> if (year == 1) "豪华绿钻·年费" else "豪华绿钻"
                 huge == 1 -> if (hugeYear == 1) "豪华绿钻·年费" else "豪华绿钻"
                 green == 1 -> if (year == 1) "绿钻·年费" else "绿钻"
                 else -> "未开通"

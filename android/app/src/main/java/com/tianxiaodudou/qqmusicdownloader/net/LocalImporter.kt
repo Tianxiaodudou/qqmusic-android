@@ -60,4 +60,27 @@ object LocalImporter {
         "mp4", "m4a" -> Settings.Quality.DOLBY
         else -> Settings.Quality.HIGH
     }
+
+    /** 从文件名里取 mid（`歌名_歌手_mid.ext` 或 `歌名-歌手-mid.ext`）。 */
+    fun midOf(fileName: String): String? {
+        val base = fileName.substringBeforeLast('.')
+        val m = NAME_RE.matchEntire(base) ?: return null
+        return m.groupValues[3]
+    }
+
+    /** 删掉这些 mid 对应的本地文件，并清掉曲库/历史索引；返回删掉的个数。 */
+    fun deleteByMids(context: Context, mids: Set<String>): Int {
+        if (mids.isEmpty()) return 0
+        val tree = DirStore.get(context) ?: return 0
+        var n = 0
+        for (doc in runCatching { DirStore.list(context, tree) }.getOrDefault(emptyList())) {
+            val mid = midOf(doc.name) ?: continue
+            if (mid !in mids) continue
+            if (!DirStore.delete(context, doc.uri)) continue
+            n++
+            LocalLibrary.remove(context, mid)
+            History.removeByPath(context, doc.name)
+        }
+        return n
+    }
 }

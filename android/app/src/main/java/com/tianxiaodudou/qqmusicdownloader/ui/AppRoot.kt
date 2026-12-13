@@ -153,6 +153,10 @@ private fun MainScaffold(session: Session, onLogout: () -> Unit) {
     // 从迷你播放器点「播放列表」时，打开播放器后直接弹队列面板
     var showQueueSheet by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
+    // 命令行：redownloadPlaylist 等会要求直接打开「下载管理」，用户能看着进度
+    LaunchedEffect(CliBus.downloadsTicket) {
+        if (CliBus.downloadsTicket > 0) showDownloads = true
+    }
     val scope = rememberCoroutineScope()
 
     // 顺手把账号资料拉一次：既预热「我的」页，也能补上加密 uin（收藏歌单要用）

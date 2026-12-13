@@ -20,6 +20,14 @@ object CliBus {
     /** AppRoot 每次切 tab 上报，供 state 命令查询。 */
     var currentTab by mutableStateOf("home")
 
+    /** 命令行要求打开「下载管理」时自增，AppRoot 监听后置 showDownloads = true。 */
+    var downloadsTicket by mutableIntStateOf(0)
+        private set
+
+    fun openDownloads() {
+        downloadsTicket++
+    }
+
     fun nav(to: String) {
         if (to.isBlank()) return
         navTarget = to

@@ -85,6 +85,15 @@ object History {
         save(context, items)
     }
 
+    /** 按路径删一条（扫描/清理本地文件时用）；path 可以是完整展示路径，也可以只是文件名。 */
+    @Synchronized
+    fun removeByPath(context: Context, path: String) {
+        val items = ArrayList(list(context))
+        val before = items.size
+        items.removeAll { it.path == path || it.path.endsWith("/" + path) }
+        if (items.size != before) save(context, items)
+    }
+
     /** 删掉某一条历史；用 path + time 定位，避免列表刷新后下标错位删错。 */
     @Synchronized
     fun remove(context: Context, path: String, time: Long) {

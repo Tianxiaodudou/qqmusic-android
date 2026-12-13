@@ -74,7 +74,7 @@ object CliBridge {
         if (raw.isBlank()) return
         val cmd = runCatching { JSONObject(raw) }.getOrNull() ?: return
         val name = cmd.optString("cmd")
-        if (name == "downloadPlaylist") {
+        if (name == "downloadPlaylist" || name == "redownloadPlaylist") {
             // 网络请求放后台线程，避免卡住 UI
             Thread {
                 val res = runCatching { execDownload(ctx, cmd) }.getOrElse {
@@ -113,6 +113,10 @@ object CliBridge {
                 JSONObject().put("ok", true)
             }
         }
+        "openDownloads" -> {
+            CliBus.openDownloads()
+            JSONObject().put("ok", true)
+        }
         "play" -> {
             PlayerController.playAt(cmd.optInt("at", 0))
             JSONObject().put("ok", true)
@@ -132,16 +136,27 @@ object CliBridge {
         val id = cmd.optString("id")
         if (id.isEmpty()) return JSONObject().put("ok", false).put("error", "missing id")
         val limit = cmd.optInt("limit", 2).coerceIn(1, 200)
+        val clear = cmd.optBoolean("clear", false)
         val songs = PlaylistApi.songs(PlaylistApi.Item(id, "0", "", 0), page = 1, num = limit).take(limit)
+        var deleted = 0
+        if (clear) {
+            // 先把这些歌的旧文件删掉（含旧命名），再重新排队下载
+            deleted = com.tianxiaodudou.qqmusicdownloader.net.LocalImporter.deleteByMids(
+                ctx,
+                songs.mapTo(HashSet()) { it.mid },
+            )
+        }
         TrackCatalog.putAll(songs)
         Downloader.attach(ctx)
         Downloader.enqueueAll(ctx, songs)
+        // 让手机画面切到「下载管理」，用户能直接看到进度
+        main.post { CliBus.openDownloads() }
         return JSONObject().put("ok", true).put(
             "data",
-            JSONObject().put("count", songs.size).put(
-                "mids",
-                JSONArray(songs.map { it.mid }),
-            ),
+            JSONObject()
+                .put("count", songs.size)
+                .put("deleted", deleted)
+                .put("mids", JSONArray(songs.map { it.mid })),
         )
     }
 

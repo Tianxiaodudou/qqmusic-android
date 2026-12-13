@@ -51,6 +51,11 @@ object DirStore {
     /** 目录里的一个文件（只列一层，不递归）。 */
     data class Doc(val name: String, val uri: Uri, val size: Long)
 
+    /** 删除目录里的一个文件（SAF）。 */
+    fun delete(context: Context, uri: Uri): Boolean = runCatching {
+        DocumentsContract.deleteDocument(context.contentResolver, uri)
+    }.getOrDefault(false)
+
     /** 列出下载目录下的文件，用于把旧文件 / 手动放进去的文件补进本地曲库。 */
     fun list(context: Context, tree: Uri): List<Doc> {
         val out = ArrayList<Doc>()
